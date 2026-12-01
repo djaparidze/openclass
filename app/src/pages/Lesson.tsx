@@ -90,7 +90,7 @@ export function LessonPage() {
             />
           )}
           {project && (
-            <nav aria-label="Chapters" className="grid gap-1 sm:grid-cols-2">
+            <nav aria-label="Chapters" className="grid gap-1 sm:grid-flow-col sm:grid-cols-2" style={{ gridTemplateRows: `repeat(${Math.ceil(project.scenes.length / 2)}, auto)` }}>
               {project.scenes.map((s) => {
                 const state = s.id === current ? "current" : watched.has(s.id) ? "watched" : "todo"
                 return (
