@@ -26,7 +26,7 @@ test("thumbnails show on the course card and the lesson row", async ({ page }) =
   await expect(img).toBeVisible()
   await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960)
   await page.getByRole("link", { name: /^LoRA, visually/ }).click()
-  await expect(page.getByTestId("lesson-thumbnail")).toBeVisible()
+  await expect(page.getByRole("navigation", { name: "Lessons" }).getByTestId("lesson-thumbnail")).toBeVisible()
 })
 
 test("a course without a thumbnail gets a placeholder of the same size", async ({ page }) => {

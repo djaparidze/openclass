@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Link, useParams, useSearchParams } from "react-router"
+import { useParams, useSearchParams } from "react-router"
 import { AskPanel } from "@/components/AskPanel"
+import { CourseAbout } from "@/components/CourseAbout"
+import { LessonList } from "@/components/LessonList"
+import { lastLessonKey } from "@/pages/Course"
 import { Header } from "@/components/Header"
 import { ListenerBanner } from "@/components/ListenerBanner"
 import { LottiePlayer, type PlayerHandle } from "@/components/LottiePlayer"
@@ -42,6 +45,7 @@ export function LessonPage() {
     fetch(`/files/${slug}/lessons/${lesson}/script.md`).then((r) => (r.ok ? r.text() : "")).then((t) => setScript(parseScript(t)), () => {})
     getListener().then((l) => setAlive(l.alive), () => {})
     refresh()
+    localStorage.setItem(lastLessonKey(slug), lesson)
     return events((e) => {
       if (e.type === "listener") setAlive(e.alive)
       else if (e.course === slug && e.lesson === lesson) refresh()
@@ -52,7 +56,7 @@ export function LessonPage() {
   const current = project?.scenes.find((s) => time >= s.start && time < s.end)?.id
   return (
     <div className="min-h-svh">
-      <Header trail={<><Link to={`/c/${slug}`} className="truncate hover:text-foreground">{course?.title ?? slug}</Link><span>/</span><span className="truncate text-foreground">{title}</span></>} />
+      <Header trail={<><a href="#about" className="truncate hover:text-foreground">{course?.title ?? slug}</a><span>/</span><span className="truncate text-foreground">{title}</span></>} />
       <main className="mx-auto grid max-w-[1600px] gap-6 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-4">
           {error && <Alert variant="destructive"><AlertTitle>Could not open this lesson</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
@@ -85,6 +89,7 @@ export function LessonPage() {
               ))}
             </nav>
           )}
+          {course && <CourseAbout course={course} />}
         </div>
         <aside className="flex flex-col gap-4">
           <ListenerBanner alive={alive} />
@@ -107,6 +112,12 @@ export function LessonPage() {
               </ScrollArea>
             </CardContent>
           </Card>
+          {course && (
+            <Card size="sm">
+              <CardHeader><CardTitle>Lessons</CardTitle></CardHeader>
+              <CardContent><LessonList course={course} current={lesson} /></CardContent>
+            </Card>
+          )}
         </aside>
       </main>
     </div>

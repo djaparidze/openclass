@@ -1,19 +1,31 @@
 import { test, expect } from "@playwright/test";
 import { spawnSync } from "node:child_process";
 import { E2E_HOME } from "./home.mjs";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 const oc = (args: string[], input?: string) =>
   spawnSync(process.execPath, ["bin/openclass.mjs", ...args, "--home", E2E_HOME], { encoding: "utf8", input, timeout: 30_000 });
 
-test("course page shows plan and lessons", async ({ page }) => {
+test("a course opens on its first ready lesson, with the lessons beside and the course below", async ({ page }) => {
   await page.goto("/c/lora-math");
+  await expect(page).toHaveURL(/\/c\/lora-math\/01-math-tour$/);
+  await expect(page.locator("canvas")).toBeVisible();
+  const lessons = page.getByRole("navigation", { name: "Lessons" });
+  await expect(lessons.getByRole("link", { name: /A tour of the math/ })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "LoRA, visually", level: 2 })).toBeVisible();
   await expect(page.getByText("The one idea:")).toBeVisible();
-  const row = page.getByRole("link", { name: /A tour of the math/ });
-  await expect(row).toBeVisible();
-  await expect(row.getByText("Ready")).toBeVisible();
-  await row.click();
-  await expect(page).toHaveURL(/\/c\/lora-math\/01-math-tour$/);
+});
+
+test("a course with no ready lesson shows its plan, tables included", async ({ page }) => {
+  oc(["new", "--title", "Plan only", "--description", "x"]);
+  writeFileSync(join(E2E_HOME, "plan-only/course.md"), "# Plan only\n\n| # | Lesson |\n|---|---|\n| 01 | Waves |\n");
+  writeFileSync(join(E2E_HOME, "plan-only/course.json"), JSON.stringify({ title: "Plan only", lessons: [{ id: "01-waves", title: "Waves" }] }));
+  await page.goto("/c/plan-only");
+  await expect(page).toHaveURL(/\/c\/plan-only$/);
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Waves" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Lessons" }).getByText("Planned")).toBeVisible();
 });
 
 test("a new course with no lessons says what to do", async ({ page }) => {
