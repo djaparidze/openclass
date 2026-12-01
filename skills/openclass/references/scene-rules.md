@@ -42,6 +42,8 @@ write(doc({ name: "why-low-rank", frames: FRAMES, size: [1920, 1080], bg: K.pape
   corner title over the content.
 - Balance: the picture sits in the middle of the frame. When there is one thing on screen it is centred; it moves
   aside only when the second thing arrives. No half of the screen stays empty for long.
+- Never reserve space in advance: do not place an item off-centre to leave room for something that comes later. Lay
+  out what is on screen now; when a new item arrives, move the old ones to make room (animate the move).
 - No crossing or overlapping lines: a band, frame or outline never crosses matrix brackets, card borders or another
   outline, and neighbouring outlines never touch. Mark a row or a matrix one way (a tint or an outline), not both.
 
