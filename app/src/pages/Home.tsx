@@ -46,7 +46,9 @@ export function Home() {
             {courses.map((c) => (
               <Link key={c.slug} to={`/c/${c.slug}`} className="rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                 <Card className="h-full transition-shadow hover:shadow-md">
-                  {c.thumbnail && <img src={fileUrl(c.slug, c.thumbnail)} alt="" className="aspect-video w-full object-cover" data-testid="course-thumbnail" />}
+                  {c.thumbnail
+                    ? <img src={fileUrl(c.slug, c.thumbnail)} alt="" className="aspect-video w-full object-cover" data-testid="course-thumbnail" />
+                    : <div className="flex aspect-video w-full items-center justify-center bg-muted text-muted-foreground" data-testid="course-thumbnail-empty"><GraduationCapIcon /></div>}
                   <CardHeader>
                     <CardTitle>{c.title}</CardTitle>
                     <CardDescription className="line-clamp-2">{c.description || "No description yet."}</CardDescription>

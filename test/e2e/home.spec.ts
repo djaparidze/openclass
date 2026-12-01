@@ -28,3 +28,9 @@ test("thumbnails show on the course card and the lesson row", async ({ page }) =
   await page.getByRole("link", { name: /^LoRA, visually/ }).click()
   await expect(page.getByTestId("lesson-thumbnail")).toBeVisible()
 })
+
+test("a course without a thumbnail gets a placeholder of the same size", async ({ page }) => {
+  await page.goto("/")
+  const card = page.getByRole("link", { name: /^Fourier, slowly/ })
+  await expect(card.getByTestId("course-thumbnail-empty")).toBeVisible()
+})
