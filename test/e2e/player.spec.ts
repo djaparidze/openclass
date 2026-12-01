@@ -96,3 +96,17 @@ test("switching lessons starts the next one from the beginning", async ({ page }
   await expect(page).toHaveURL(/02-again$/);
   await expect(page.getByTestId("time")).toContainText("0:00 /");
 });
+
+test("while playing, the controls hide after a few still seconds and come back on mouse move", async ({ page }) => {
+  await page.goto("/c/lora-math/01-math-tour?t=2");
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  const video = page.getByTestId("video");
+  const controls = page.getByTestId("controls");
+  await video.getByRole("button", { name: "Play" }).click();
+  const box = (await video.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(controls).toHaveAttribute("data-shown", "1");
+  await expect(controls).toHaveAttribute("data-shown", "0", { timeout: 5000 }); // mouse rests on the video
+  await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2);
+  await expect(controls).toHaveAttribute("data-shown", "1");
+});

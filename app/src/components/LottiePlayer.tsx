@@ -40,6 +40,15 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
   const [time, setTime] = useState(initialTime)
   const [sceneError, setSceneError] = useState<string | null>(null)
   const [fatal, setFatal] = useState<string | null>(null)
+  const [active, setActive] = useState(true)
+  const idleTimer = useRef<number | undefined>(undefined)
+  /** Mouse moved over the video: show the controls, hide them again after 2.5 s of stillness. */
+  const wake = useCallback(() => {
+    setActive(true)
+    window.clearTimeout(idleTimer.current)
+    idleTimer.current = window.setTimeout(() => setActive(false), 2500)
+  }, [])
+  useEffect(() => () => window.clearTimeout(idleTimer.current), [])
   const cb = useRef({ onTime, onPause })
   cb.current = { onTime, onPause }
 
@@ -151,7 +160,13 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
   const started = time > 0.05
   return (
     <div className={cn("flex flex-col", className)} data-ready={ready ? "1" : undefined}>
-      <div data-testid="video" data-playing={playing ? "1" : undefined} className="group relative aspect-video w-full overflow-hidden rounded-xl border bg-[#F4F3EF] shadow-sm">
+      <div
+        data-testid="video"
+        data-playing={playing ? "1" : undefined}
+        onMouseMove={wake}
+        onMouseLeave={() => { window.clearTimeout(idleTimer.current); setActive(false) }}
+        className={cn("relative aspect-video w-full overflow-hidden rounded-xl border bg-[#F4F3EF] shadow-sm", playing && !active && "cursor-none [&_canvas]:cursor-none")}
+      >
         <canvas ref={canvasRef} width={1920} height={1080} className="size-full cursor-pointer" onClick={() => (clockRef.current?.playing ? pause() : play())} />
         {(loading || sceneError || fatal) && (
           <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
@@ -167,9 +182,11 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
           </div>
         )}
         <div
+          data-testid="controls"
+          data-shown={!playing || active ? "1" : "0"}
           className={cn(
-            "absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-linear-to-t from-black/70 via-black/35 to-transparent px-4 pt-10 pb-3 text-white transition-opacity duration-200",
-            playing ? "opacity-0 group-hover:opacity-100 focus-within:opacity-100" : "opacity-100"
+            "absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-linear-to-t from-black/70 via-black/35 to-transparent px-4 pt-10 pb-3 text-white transition-opacity duration-300",
+            !playing || active ? "opacity-100" : "opacity-0 focus-within:opacity-100"
           )}
         >
           <div className="relative">
