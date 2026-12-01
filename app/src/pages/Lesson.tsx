@@ -1,29 +1,113 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router"
+import { AskPanel } from "@/components/AskPanel"
 import { Header } from "@/components/Header"
-import { LottiePlayer } from "@/components/LottiePlayer"
+import { ListenerBanner } from "@/components/ListenerBanner"
+import { LottiePlayer, type PlayerHandle } from "@/components/LottiePlayer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { getCourse, getProject, type Course, type Project } from "@/lib/api"
+import { ask, clock, events, getCourse, getListener, getProject, getQuestions, type Course, type Project, type Question } from "@/lib/api"
+
+/** "## grid" sections of script.md → { grid: "first sentence…" } */
+function parseScript(md: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const part of md.split(/^## +/m).slice(1)) {
+    const [head, ...body] = part.split("\n")
+    out[head.trim()] = body.join(" ").trim()
+  }
+  return out
+}
+const titleCase = (id: string) => id.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase())
 
 export function LessonPage() {
   const { slug = "", lesson = "" } = useParams()
   const [params] = useSearchParams()
+  const player = useRef<PlayerHandle>(null)
   const [course, setCourse] = useState<Course | null>(null)
   const [project, setProject] = useState<Project | null>(null)
+  const [script, setScript] = useState<Record<string, string>>({})
+  const [questions, setQuestions] = useState<Question[]>([])
+  const [alive, setAlive] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [time, setTime] = useState(Number(params.get("t") ?? 0) || 0)
+  const [focusKey, setFocusKey] = useState(0)
+
+  const refresh = useCallback(() => getQuestions(slug, lesson).then(setQuestions, () => {}), [slug, lesson])
   useEffect(() => {
     getCourse(slug).then(setCourse, (e) => setError(e.message))
     getProject(slug, lesson).then(setProject, (e) => setError(e.message))
-  }, [slug, lesson])
+    fetch(`/files/${slug}/lessons/${lesson}/script.md`).then((r) => (r.ok ? r.text() : "")).then((t) => setScript(parseScript(t)))
+    getListener().then((l) => setAlive(l.alive), () => {})
+    refresh()
+    return events((e) => {
+      if (e.type === "listener") setAlive(e.alive)
+      else if (e.course === slug && e.lesson === lesson) refresh()
+    })
+  }, [slug, lesson, refresh])
+
   const title = course?.lessons.find((l) => l.id === lesson)?.title ?? lesson
+  const current = project?.scenes.find((s) => time >= s.start && time < s.end)?.id
   return (
     <div className="min-h-svh">
       <Header trail={<><Link to={`/c/${slug}`} className="truncate hover:text-foreground">{course?.title ?? slug}</Link><span>/</span><span className="truncate text-foreground">{title}</span></>} />
-      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-6 py-6">
-        {error && <Alert variant="destructive"><AlertTitle>Could not open this lesson</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-        {!project && !error && <Skeleton className="aspect-video w-full" />}
-        {project && <LottiePlayer base={`/files/${slug}/lessons/${lesson}`} project={project} initialTime={Number(params.get("t") ?? 0) || 0} />}
+      <main className="mx-auto grid max-w-[1600px] gap-6 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {error && <Alert variant="destructive"><AlertTitle>Could not open this lesson</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+          {!project && !error && <Skeleton className="aspect-video w-full" />}
+          {project && (
+            <LottiePlayer
+              ref={player}
+              base={`/files/${slug}/lessons/${lesson}`}
+              project={project}
+              initialTime={time}
+              markers={questions.map((q) => ({ id: q.id, at: q.at, label: q.text }))}
+              onTime={setTime}
+              onPause={(t) => { setTime(t); setFocusKey((k) => k + 1) }}
+            />
+          )}
+          {project && (
+            <nav className="flex flex-wrap gap-2" aria-label="Chapters">
+              {project.scenes.map((s) => (
+                <Button
+                  key={s.id}
+                  variant={s.id === current ? "secondary" : "ghost"}
+                  size="sm"
+                  title={script[s.id]}
+                  onClick={() => { player.current?.seek(s.start); setTime(s.start) }}
+                  className="gap-2"
+                >
+                  <span className="text-muted-foreground tabular-nums">{clock(s.start)}</span>
+                  {titleCase(s.id)}
+                </Button>
+              ))}
+            </nav>
+          )}
+        </div>
+        <aside className="flex flex-col gap-4">
+          <ListenerBanner alive={alive} />
+          <Card>
+            <CardHeader><CardTitle>Ask</CardTitle></CardHeader>
+            <CardContent>
+              <ScrollArea className="max-h-[calc(100svh-16rem)]">
+                <AskPanel
+                  at={time}
+                  questions={questions}
+                  focusKey={focusKey}
+                  onJump={(t) => { player.current?.pause(); player.current?.seek(t); setTime(t) }}
+                  onAsk={async (text) => {
+                    player.current?.pause()
+                    const at = player.current?.time() ?? time
+                    const q = await ask(slug, { lesson, at, text })
+                    setQuestions((qs) => [...qs, q])
+                  }}
+                />
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        </aside>
       </main>
     </div>
   )
