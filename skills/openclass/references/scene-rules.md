@@ -37,6 +37,8 @@ write(doc({ name: "why-low-rank", frames: FRAMES, size: [1920, 1080], bg: K.pape
 - Nothing extra: every line, border, frame and divider must carry meaning. No divider lines above content, no double
   borders (show "active" one way), no empty or cut-off placeholder cards.
 - Red only for errors, costs and warnings, never for normal content or highlights.
+- No crossing or overlapping lines: a band, frame or outline never crosses matrix brackets, card borders or another
+  outline, and neighbouring outlines never touch. Mark a row or a matrix one way (a tint or an outline), not both.
 
 ## Review loop
 
@@ -50,7 +52,7 @@ openclass still <course> <lesson> <scene> 40,95,150,240 --sheet
 Give those stills, the narration line of each step and the teaching principles to a reviewer with no stake
 in the build (a fresh subagent, if your harness has them). Apply what is right, re-render the same steps,
 compare. Repeat until the reviewer has nothing important left. The reviewer's job includes **removing extra
-elements** (anything not needed is extra) and flagging red used for normal content.
+elements** (anything not needed is extra), lines that cross or overlap, and red used for normal content.
 
 ## Thumbnail
 
