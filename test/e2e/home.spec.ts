@@ -34,3 +34,10 @@ test("a course without a thumbnail gets a placeholder of the same size", async (
   const card = page.getByRole("link", { name: /^Fourier, slowly/ })
   await expect(card.getByTestId("course-thumbnail-empty")).toBeVisible()
 })
+
+test("the logo shows in the header and as the tab icon", async ({ page }) => {
+  await page.goto("/")
+  const logo = page.getByRole("banner").locator("img")
+  await expect.poll(() => logo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+  expect((await page.request.get("/favicon.svg")).headers()["content-type"]).toContain("svg")
+})
