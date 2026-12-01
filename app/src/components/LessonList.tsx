@@ -20,7 +20,7 @@ export function LessonList({ course, current }: { course: Course; current?: stri
         const ready = l.status === "built", here = l.id === current
         const body = (
           <>
-            <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-muted">
+            <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-foreground/10">
               {l.thumbnail
                 ? <img src={fileUrl(course.slug, l.thumbnail)} alt="" className="size-full object-cover" data-testid="lesson-thumbnail" />
                 : <div className="flex size-full items-center justify-center text-muted-foreground"><PlayIcon /></div>}
@@ -32,7 +32,7 @@ export function LessonList({ course, current }: { course: Course; current?: stri
             </div>
           </>
         )
-        const cls = cn("flex gap-3 rounded-lg p-2", here && "bg-secondary", ready && !here && "hover:bg-muted", !ready && "opacity-70")
+        const cls = cn("flex gap-3 rounded-lg p-2 transition-colors", here && "bg-chip", ready && !here && "hover:bg-chip/60", !ready && "opacity-70")
         return ready
           ? <Link key={l.id} to={`/c/${course.slug}/${l.id}`} aria-current={here ? "page" : undefined} className={cls}>{body}</Link>
           : <div key={l.id} className={cls}>{body}</div>
