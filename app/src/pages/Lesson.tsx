@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useParams, useSearchParams } from "react-router"
 import { AskPanel } from "@/components/AskPanel"
-import { CourseAbout } from "@/components/CourseAbout"
-import { LessonList } from "@/components/LessonList"
+import { CourseSummaryCard } from "@/components/CourseSummaryCard"
 import { lastLessonKey } from "@/pages/Course"
 import { Header } from "@/components/Header"
 import { ListenerBanner } from "@/components/ListenerBanner"
@@ -12,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ask, clock, events, getCourse, getListener, getProject, getQuestions, type Course, type Project, type Question } from "@/lib/api"
+import { ask, clock, fileUrl, events, getCourse, getListener, getProject, getQuestions, type Course, type Project, type Question } from "@/lib/api"
 
 /** "## grid" sections of script.md → { grid: "first sentence…" } */
 function parseScript(md: string): Record<string, string> {
@@ -52,7 +51,8 @@ export function LessonPage() {
     })
   }, [slug, lesson, refresh])
 
-  const title = course?.lessons.find((l) => l.id === lesson)?.title ?? lesson
+  const info = course?.lessons.find((l) => l.id === lesson)
+  const title = info?.title ?? lesson
   const current = project?.scenes.find((s) => time >= s.start && time < s.end)?.id
   return (
     <div className="min-h-svh">
@@ -67,11 +67,16 @@ export function LessonPage() {
               base={`/files/${slug}/lessons/${lesson}`}
               project={project}
               initialTime={time}
+              poster={info?.thumbnail ? fileUrl(slug, info.thumbnail) : null}
               markers={questions.map((q) => ({ id: q.id, at: q.at, label: q.text }))}
               onTime={setTime}
               onPause={(t) => { setTime(t); setFocusKey((k) => k + 1) }}
             />
           )}
+          <div className="flex flex-col gap-1">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight">{title}</h1>
+            {info?.description && <p className="text-muted-foreground">{info.description}</p>}
+          </div>
           {project && (
             <nav className="flex flex-wrap gap-2" aria-label="Chapters">
               {project.scenes.map((s) => (
@@ -89,7 +94,6 @@ export function LessonPage() {
               ))}
             </nav>
           )}
-          {course && <CourseAbout course={course} />}
         </div>
         <aside className="flex flex-col gap-4">
           <ListenerBanner alive={alive} />
@@ -112,12 +116,7 @@ export function LessonPage() {
               </ScrollArea>
             </CardContent>
           </Card>
-          {course && (
-            <Card size="sm">
-              <CardHeader><CardTitle>Lessons</CardTitle></CardHeader>
-              <CardContent><LessonList course={course} current={lesson} /></CardContent>
-            </Card>
-          )}
+          {course && <CourseSummaryCard course={course} current={lesson} />}
         </aside>
       </main>
     </div>

@@ -13,8 +13,12 @@ test("a course opens on its first ready lesson, with the lessons beside and the 
   await expect(page.locator("canvas")).toBeVisible();
   const lessons = page.getByRole("navigation", { name: "Lessons" });
   await expect(lessons.getByRole("link", { name: /A tour of the math/ })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "LoRA, visually", level: 2 })).toBeVisible();
-  await expect(page.getByText("The one idea:")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A tour of the math", level: 1 })).toBeVisible();
+  await expect(page.getByText("Five pictures behind LoRA")).toBeVisible(); // the lesson's one line, under the video
+  const about = page.getByRole("region", { name: "LoRA, visually" });
+  await expect(about.getByText("The one idea:")).toBeHidden();
+  await about.getByRole("button", { name: "Show more" }).click();
+  await expect(about.getByText("The one idea:")).toBeVisible();
 });
 
 test("a course with no ready lesson shows its plan, tables included", async ({ page }) => {

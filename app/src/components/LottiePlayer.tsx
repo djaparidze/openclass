@@ -23,12 +23,14 @@ type Props = {
   onTime?: (t: number) => void
   onPause?: (t: number) => void
   onMarker?: (id: string) => void
+  /** Shown over the canvas until playback starts (the lesson thumbnail). */
+  poster?: string | null
   ref?: Ref<PlayerHandle>
   className?: string
 }
 
 /** Live Lottie playback: one CanvasKit surface, every frame draws the scene at the clock's time. */
-export function LottiePlayer({ base, project, markers = [], initialTime = 0, onTime, onPause, onMarker, ref, className }: Props) {
+export function LottiePlayer({ base, project, markers = [], initialTime = 0, onTime, onPause, onMarker, poster, ref, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const clockRef = useRef<AudioClock | null>(null)
   const dirty = useRef(true)
@@ -143,40 +145,67 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
     return () => window.removeEventListener("keydown", key)
   }, [play, pause])
 
+  const cur = project.scenes.find((s) => time >= s.start && time < s.end)
+  const chapter = cur ? cur.title || null : null
   const d = project.duration
+  const started = time > 0.05
   return (
-    <div className={cn("flex flex-col gap-3", className)} data-ready={ready ? "1" : undefined}>
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl border bg-[#F4F3EF] shadow-sm">
-        <canvas ref={canvasRef} width={1920} height={1080} className="size-full" onClick={() => (clockRef.current?.playing ? pause() : play())} />
+    <div className={cn("flex flex-col", className)} data-ready={ready ? "1" : undefined}>
+      <div data-testid="video" data-playing={playing ? "1" : undefined} className="group relative aspect-video w-full overflow-hidden rounded-xl border bg-[#F4F3EF] shadow-sm">
+        <canvas ref={canvasRef} width={1920} height={1080} className="size-full cursor-pointer" onClick={() => (clockRef.current?.playing ? pause() : play())} />
         {(loading || sceneError || fatal) && (
           <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
             {fatal ?? sceneError ?? "Loading…"}
           </div>
         )}
-      </div>
-      <div className="flex items-center gap-3">
-        <Button size="icon" variant="secondary" onClick={() => (playing ? pause() : play())} aria-label={playing ? "Pause" : "Play"}>
-          {playing ? <PauseIcon /> : <PlayIcon />}
-        </Button>
-        <div className="relative flex-1">
-          <Slider value={[Math.min(time, d)]} min={0} max={d} step={0.1} onValueChange={([v]) => { pause(); seek(v) }} aria-label="Position" />
-          {markers.map((m) => (
-            <Tooltip key={m.id}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  data-testid="marker"
-                  aria-label={`Question at ${clock(m.at)}`}
-                  onClick={() => { pause(); seek(m.at); onMarker?.(m.id) }}
-                  className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary"
-                  style={{ left: `${(m.at / d) * 100}%` }}
-                />
-              </TooltipTrigger>
-              <TooltipContent>{m.label ?? clock(m.at)}</TooltipContent>
-            </Tooltip>
-          ))}
+        {poster && !playing && !started && (
+          <img src={poster} alt="" data-testid="poster" className="pointer-events-none absolute inset-0 size-full object-cover" />
+        )}
+        {!playing && !loading && !fatal && !started && (
+          <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="flex size-20 items-center justify-center rounded-full bg-black/55 text-white shadow-lg [&_svg]:size-9"><PlayIcon className="translate-x-0.5" /></div>
+          </div>
+        )}
+        <div
+          className={cn(
+            "absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-linear-to-t from-black/70 via-black/35 to-transparent px-4 pt-10 pb-3 text-white transition-opacity duration-200",
+            playing ? "opacity-0 group-hover:opacity-100 focus-within:opacity-100" : "opacity-100"
+          )}
+        >
+          <div className="relative">
+            <Slider
+              value={[Math.min(time, d)]} min={0} max={d} step={0.1}
+              onValueChange={([v]) => { pause(); seek(v) }}
+              aria-label="Position"
+              className="py-2 [&_[data-slot=slider-range]]:bg-white [&_[data-slot=slider-thumb]]:size-3.5 [&_[data-slot=slider-thumb]]:border-0 [&_[data-slot=slider-thumb]]:bg-white [&_[data-slot=slider-track]]:h-1.5! [&_[data-slot=slider-track]]:bg-white/35"
+            />
+            {project.scenes.slice(1).map((s) => (
+              <span key={s.id} data-testid="chapter-tick" aria-hidden className="pointer-events-none absolute top-1/2 h-1.5 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-black/60" style={{ left: `${(s.start / d) * 100}%` }} />
+            ))}
+            {markers.map((m) => (
+              <Tooltip key={m.id}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    data-testid="marker"
+                    aria-label={`Question at ${clock(m.at)}`}
+                    onClick={() => { pause(); seek(m.at); onMarker?.(m.id) }}
+                    className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-amber-400"
+                    style={{ left: `${(m.at / d) * 100}%` }}
+                  />
+                </TooltipTrigger>
+                <TooltipContent>{m.label ?? clock(m.at)}</TooltipContent>
+              </Tooltip>
+            ))}
+          </div>
+          <div className="flex items-center gap-3">
+            <Button size="icon" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={() => (playing ? pause() : play())} aria-label={playing ? "Pause" : "Play"}>
+              {playing ? <PauseIcon /> : <PlayIcon />}
+            </Button>
+            <span data-testid="time" className="text-sm tabular-nums">{`${clock(time)} / ${clock(d)}`}</span>
+            {chapter && <span className="truncate text-sm text-white/80">· {chapter}</span>}
+          </div>
         </div>
-        <span data-testid="time" className="w-24 text-right text-sm text-muted-foreground tabular-nums">{`${clock(time)} / ${clock(d)}`}</span>
       </div>
     </div>
   )

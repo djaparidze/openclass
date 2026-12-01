@@ -1,5 +1,5 @@
 export type LessonStatus = "planned" | "scripted" | "built" | "broken"
-export type Lesson = { id: string; title: string; status: LessonStatus; thumbnail?: string | null }
+export type Lesson = { id: string; title: string; description?: string; status: LessonStatus; thumbnail?: string | null }
 export type CourseSummary = { slug: string; title: string; description: string; kind: "generated" | "youtube"; lessons: Lesson[]; thumbnail?: string | null; openQuestions: number; broken?: boolean }
 export type Course = CourseSummary & { plan: string | null }
 export type SceneDef = { id: string; title?: string; start: number; end: number }

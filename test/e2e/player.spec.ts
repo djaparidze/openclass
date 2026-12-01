@@ -47,3 +47,17 @@ test("broken scene shows message, others still draw", async ({ page }) => {
   await expect(page.getByText("This scene could not be loaded")).toHaveCount(0);
   expect(await inkShare(page)).toBeGreaterThan(0.02);
 });
+
+test("controls sit on the video and show the chapters on the timeline", async ({ page }) => {
+  await page.goto("/c/lora-math/01-math-tour?t=30");
+  const video = page.getByTestId("video");
+  await expect(video.getByRole("button", { name: "Play" })).toBeVisible();
+  await expect(video.getByTestId("chapter-tick")).toHaveCount(4); // 5 chapters → 4 boundaries
+});
+
+test("the lesson thumbnail is the poster until playback starts", async ({ page }) => {
+  await page.goto("/c/lora-math/01-math-tour");
+  await expect(page.getByTestId("poster")).toBeVisible();
+  await page.getByTestId("video").getByRole("button", { name: "Play" }).click();
+  await expect(page.getByTestId("poster")).toBeHidden();
+});

@@ -34,7 +34,7 @@ describe("home", () => {
     const cs = listCourses(home);
     expect(cs.map((c) => c.slug)).toEqual(["lora-math"]);
     expect(cs[0].title).toBe("LoRA, visually");
-    expect(cs[0].lessons).toEqual([{ id: "01-math-tour", title: "A tour of the math", status: "built", thumbnail: expect.stringMatching(/^lessons\/01-math-tour\/thumbnail\.png\?v=\d+$/) }]);
+    expect(cs[0].lessons).toEqual([{ id: "01-math-tour", title: "A tour of the math", status: "built", description: expect.any(String), thumbnail: expect.stringMatching(/^lessons\/01-math-tour\/thumbnail\.png\?v=\d+$/) }]);
     expect(cs[0].thumbnail).toBe(cs[0].lessons[0].thumbnail);
     expect(cs[0].openQuestions).toBe(0);
   });
@@ -114,5 +114,12 @@ describe("home", () => {
     expect(s.thumbnail).toBe(s.lessons[1].thumbnail); // first lesson that has one
     writeFileSync(join(c, "thumbnail.png"), "png");
     expect(readCourse(home, slug).thumbnail).toMatch(/^thumbnail\.png\?v=\d+$/); // the course's own wins
+  });
+
+  it("lessons carry their one-line description", () => {
+    const slug = createCourse(home, { title: "Desc" });
+    writeFileSync(join(home, slug, "course.json"), JSON.stringify({ title: "Desc", lessons: [{ id: "01-a", title: "A", description: "The one idea." }, { id: "02-b" }] }));
+    const c = readCourse(home, slug);
+    expect(c.lessons.map((l) => l.description)).toEqual(["The one idea.", ""]);
   });
 });
