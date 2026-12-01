@@ -1,0 +1,37 @@
+export type LessonStatus = "planned" | "scripted" | "built" | "broken"
+export type Lesson = { id: string; title: string; status: LessonStatus }
+export type CourseSummary = { slug: string; title: string; description: string; kind: "generated" | "youtube"; lessons: Lesson[]; openQuestions: number; broken?: boolean }
+export type Course = CourseSummary & { plan: string | null }
+export type SceneDef = { id: string; start: number; end: number }
+export type Project = { title: string; fps: number; size: [number, number]; audio?: string | null; duration: number; fonts: string[]; scenes: SceneDef[] }
+export type Question = {
+  id: string; lesson: string; at: number; text: string; status: "pending" | "working" | "answered"; asked: string
+  context?: { scene: string | null; sceneAt: number | null; script: string }; answer: string | null
+}
+export type ServerEvent = { type: "question"; course: string; id: string; lesson: string; status: Question["status"] } | { type: "listener"; alive: boolean }
+
+async function json<T>(r: Response): Promise<T> {
+  const body = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error((body as { error?: string }).error ?? `HTTP ${r.status}`)
+  return body as T
+}
+const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+
+export const getCourses = () => fetch("/api/courses").then((r) => json<CourseSummary[]>(r))
+export const getCourse = (slug: string) => fetch(`/api/courses/${slug}`).then((r) => json<Course>(r))
+export const createCourse = (b: { title: string; description: string }) => post("/api/courses", b).then((r) => json<{ slug: string }>(r))
+export const getProject = (slug: string, lesson: string) => fetch(`/api/courses/${slug}/lessons/${lesson}/project`).then((r) => json<Project>(r))
+export const getQuestions = (slug: string, lesson: string) => fetch(`/api/courses/${slug}/questions?lesson=${encodeURIComponent(lesson)}`).then((r) => json<Question[]>(r))
+export const ask = (slug: string, b: { lesson: string; at: number; text: string }) => post(`/api/courses/${slug}/questions`, b).then((r) => json<Question>(r))
+export const getListener = () => fetch("/api/listener").then((r) => json<{ alive: boolean }>(r))
+
+/** Server-sent events; returns close(). */
+export function events(on: (e: ServerEvent) => void): () => void {
+  const es = new EventSource("/api/events")
+  es.addEventListener("question", (m) => on({ type: "question", ...JSON.parse((m as MessageEvent).data) }))
+  es.addEventListener("listener", (m) => on({ type: "listener", ...JSON.parse((m as MessageEvent).data) }))
+  return () => es.close()
+}
+
+/** m:ss — the only time format the UI shows. */
+export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`
