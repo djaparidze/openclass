@@ -1,0 +1,8 @@
+node_modules/
+.superpowers/
+app/dist/
+.stills/
+*.log
+.DS_Store
+test-results/
+playwright-report/
