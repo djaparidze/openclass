@@ -1,0 +1,49 @@
+# Scenes
+
+A scene is `scenes/<id>/build.mjs`, a Node script that computes the picture **at build time** and writes plain
+Lottie (`lottie.json`) next to itself. The player and the renderer only ever see Lottie.
+
+```js
+import { doc, write, fonts, text, shapeLayer, styled, rect, fill, enter, pop } from "openclass/kit";
+import { K, texLayer, heading } from "openclass/math";
+
+await fonts();                      // needed before any text(): measures text with the bundled fonts
+const FRAMES = 300;                 // 10 s at 30 fps; the scene's length comes from here
+const L = [...heading(1, "Why low rank is enough", "")];
+L.push(texLayer({ name: "Formula", latex: String.raw`W' = W_0 + B\,A`, at: [960, 540], size: 96, reveal: 12 }).layer);
+write(doc({ name: "why-low-rank", frames: FRAMES, size: [1920, 1080], bg: K.paper, layers: L }), import.meta.url);
+```
+
+## The kit (`openclass/kit`)
+
+- Canvas 1920×1080, 30 fps. Coordinates are absolute pixels; frames are local to the scene.
+- Layers are given **back to front** (paint order). Every layer needs a unique `name`.
+- `text({name, str, at, size, weight, color, align})` — weights 400 / 600 / 800, `"serif"` (DM Serif Display, big
+  numerals) and `"hand"` (Caveat, handwritten notes). `measure(str, style)` gives the width.
+- Shapes: `shapeLayer({name, at, shapes, motion})` with `styled([...paths], fill(c), stroke(c, w))`,
+  `rect`, `ellipse`, `path(points)`, `svgPath(d)`.
+- Motion is a list of effects (`enter(at)`, `exit(at)`, `pop(at)`, `move(at, {dx, dy})`, `float()`, custom
+  `(f) => ({x, y, s, r, o})`); the kit bakes them into keyframes. `drawOn(at, dur)` draws a stroke on.
+- `keys([[frame, value], …], curve)` for any animated property; `EASE.out / in / inOut`.
+
+## Rules
+
+- One new thing per beat. Nothing appears that the narration hasn't reached.
+- Numbers on screen are real and computed in the build script (seeded randomness only).
+- No overlaps: labels sit next to their part, never on top of another label. Keep inside the safe area
+  (x 120–1800, y 80–1000).
+- Colours mean something and keep their meaning for the whole course (see `K` in math-lib.md).
+- No milliseconds or frame numbers on screen.
+
+## Review loop
+
+After building or changing a scene, render one still at the moment each **step has settled** (not every N
+seconds), e.g. "3 inputs shown", "arrows drawn", "sum written":
+
+```bash
+openclass still <course> <lesson> <scene> 40,95,150,240 --sheet
+```
+
+Give those stills, the narration line of each step and the teaching principles to a reviewer with no stake
+in the build (a fresh subagent, if your harness has them). Apply what is right, re-render the same steps,
+compare. Repeat until the reviewer has nothing important left.

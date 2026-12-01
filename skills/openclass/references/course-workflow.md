@@ -1,0 +1,85 @@
+# Making a course
+
+Always in this order. The learner shapes the plan; you build what they approved.
+
+## 1. Topic, in words
+
+`/openclass new` (or the **New course** button, which creates `course.json` with a title and description).
+Ask for the **title**, then the **description**: what they want to understand, what they already know, how
+long it should be. No forms, no visuals at this stage.
+
+Create the folder: `openclass new --title "…" --description "…"`.
+
+## 2. Plan first, then stop
+
+Research the topic (primary sources: docs, specs, papers, source code; list them in `sources.md`) and write
+`course.md`:
+
+```markdown
+# <Course title>
+
+**The one idea:** <one sentence the learner should be able to say at the end>
+**Assumes you know:** <prerequisites>
+**Length:** ~<N> min, <M> lessons
+
+## Lessons
+
+### 01 · <lesson title>
+1. <Concrete question a curious person would ask: "Why does…", "What happens when…">
+   - Shown with: <the picture that answers it: a growing diagram, a morph, a worked example…>
+2. …
+
+## Deliberately left out
+- <related questions for a follow-up>
+
+## Check yourself
+1. <a question the learner should be able to answer afterwards, with the answer>
+```
+
+4–8 questions per lesson. Add each lesson to `course.json` `lessons: [{ "id": "01-slug", "title": "…" }]`
+(the course page shows them as *Planned*). **Stop and ask the learner to confirm, cut or add questions.** Build
+nothing until they approve.
+
+## 3. Script
+
+For each lesson, `lessons/<id>/script.md`: one `## <scene-id>` section per scene, the narration for that scene
+(≈ 19 spoken words per scene, "you", short sentences). The scene ids become the chapters in the player. The
+lesson shows as *Scripted*.
+
+## 4. Scenes
+
+`lessons/<id>/project.json`:
+
+```json
+{ "title": "…", "fps": 30, "size": [1920, 1080], "audio": null, "duration": 0,
+  "fonts": ["Geist.ttf", "Geist-SemiBold.ttf", "Geist-ExtraBold.ttf", "DMSerifDisplay-Regular.ttf", "Caveat-Bold.ttf"],
+  "scenes": [{ "id": "intro", "start": 0, "end": 0 }] }
+```
+
+Write `scenes/<scene-id>/build.mjs` for each scene (see [scene-rules.md](scene-rules.md) and
+[math-lib.md](math-lib.md)), then:
+
+```bash
+openclass build <course> <lesson>          # writes lottie.json, lays scenes out back to back in project.json
+openclass check <course> <lesson>          # must print "✓ all scenes pass"
+openclass still <course> <lesson> <scene> 0,90,180 --sheet
+```
+
+Look at the stills (the review loop in scene-rules.md), fix, rebuild. When every scene builds the lesson
+shows as *Ready* and plays at `http://localhost:3360/c/<course>/<lesson>`.
+
+## Teaching principles (they override "looks cool")
+
+1. **One idea per lesson.** State it in the plan, end the lesson on it.
+2. **Start from something familiar**, then bring in the mechanism as the answer.
+3. **Pre-teach the vocabulary**: each new term gets its picture before it is used.
+4. **Short chapters**: one question = one chapter of 1–2 minutes.
+5. **Narration + pictures, not narration + the same text.** On screen: labels, numbers, a few key words.
+6. **Show it when you say it.** Labels sit on the part, not in a legend.
+7. **Signal what matters**: highlight, zoom or dim the rest.
+8. **Cut everything else**: no decorative animation or filler.
+9. **One worked example, all the way through**, with real, computed numbers.
+10. **Build up, never dump.** A diagram grows one part per beat; before/after states morph instead of cut.
+11. **Be correct.** Every claim traces to `sources.md`. Mark illustrative numbers as such.
+12. **End with retrieval**: 2–4 "check yourself" questions, then the one-line takeaway.
+13. **Never a blank screen.** Each chapter opens on its title; the first picture arrives with the first words.
