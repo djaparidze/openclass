@@ -13,8 +13,7 @@ test("a course opens on its first ready lesson, with the lessons beside and the 
   await expect(page.locator("canvas")).toBeVisible();
   const lessons = page.getByRole("navigation", { name: "Lessons" });
   await expect(lessons.getByRole("link", { name: /A tour of the math/ })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "A tour of the math", level: 1 })).toBeVisible();
-  await expect(page.getByText("Five pictures behind LoRA")).toBeVisible(); // the lesson's one line, under the video
+  await expect(page.getByRole("heading", { name: "A tour of the math" })).toHaveCount(0); // no title block under the video: the chapters say it
   const about = page.getByRole("region", { name: "LoRA, visually" });
   await expect(about.getByText("The one idea:")).toBeHidden();
   await about.getByRole("button", { name: "Show more" }).click();

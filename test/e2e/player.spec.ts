@@ -61,3 +61,38 @@ test("the lesson thumbnail is the poster until playback starts", async ({ page }
   await page.getByTestId("video").getByRole("button", { name: "Play" }).click();
   await expect(page.getByTestId("poster")).toBeHidden();
 });
+
+test("chapters show watched, playing now and not yet; watched is remembered", async ({ page }) => {
+  await page.goto("/c/lora-math/01-math-tour?t=11.5");
+  const ch = (name: string) => page.getByRole("navigation", { name: "Chapters" }).getByRole("button", { name: new RegExp(name) });
+  await expect(ch("Formula")).toHaveAttribute("data-state", "current");
+  await expect(ch("Spectrum")).toHaveAttribute("data-state", "todo");
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  await page.getByTestId("video").getByRole("button", { name: "Play" }).click();
+  await expect(ch("Formula")).toHaveAttribute("data-state", "watched", { timeout: 8000 });
+  await expect(ch("Spectrum")).toHaveAttribute("data-state", "current");
+  await page.goto("/c/lora-math/01-math-tour?t=20"); // remembered after a reload
+  await expect(ch("Formula")).toHaveAttribute("data-state", "watched");
+});
+
+test("jumping past a chapter does not mark it watched", async ({ page }) => {
+  await page.goto("/c/lora-math/01-math-tour");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  const nav = page.getByRole("navigation", { name: "Chapters" });
+  await nav.getByRole("button", { name: /Outer/ }).click();
+  await expect(nav.getByRole("button", { name: /Outer/ })).toHaveAttribute("data-state", "current");
+  await expect(nav.getByRole("button", { name: /Grid/ })).toHaveAttribute("data-state", "todo");
+});
+
+test("switching lessons starts the next one from the beginning", async ({ page }) => {
+  const c = join(E2E_HOME, "two-lessons");
+  cpSync(join(E2E_HOME, "lora-math"), c, { recursive: true });
+  cpSync(join(c, "lessons/01-math-tour"), join(c, "lessons/02-again"), { recursive: true });
+  writeFileSync(join(c, "course.json"), JSON.stringify({ title: "Two lessons", lessons: [{ id: "01-math-tour", title: "First" }, { id: "02-again", title: "Second" }] }));
+  await page.goto("/c/two-lessons/01-math-tour?t=30");
+  await expect(page.getByTestId("time")).toContainText("0:30");
+  await page.getByRole("navigation", { name: "Lessons" }).getByRole("link", { name: /Second/ }).click();
+  await expect(page).toHaveURL(/02-again$/);
+  await expect(page.getByTestId("time")).toContainText("0:00 /");
+});

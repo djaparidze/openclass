@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { CircleCheckIcon } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { useParams, useSearchParams } from "react-router"
 import { AskPanel } from "@/components/AskPanel"
 import { CourseSummaryCard } from "@/components/CourseSummaryCard"
@@ -7,7 +9,6 @@ import { Header } from "@/components/Header"
 import { ListenerBanner } from "@/components/ListenerBanner"
 import { LottiePlayer, type PlayerHandle } from "@/components/LottiePlayer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -36,6 +37,21 @@ export function LessonPage() {
   const [error, setError] = useState<string | null>(null)
   const [time, setTime] = useState(Number(params.get("t") ?? 0) || 0)
   const [focusKey, setFocusKey] = useState(0)
+  const watchedKey = `openclass:watched:${slug}/${lesson}`
+  const [watched, setWatched] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem(watchedKey) ?? "[]")))
+  const lastT = useRef<number | null>(null)
+  /** A chapter counts as watched when playback runs across its end (not when you jump past it). */
+  const onTime = useCallback((t: number) => {
+    setTime(t)
+    const prev = lastT.current
+    lastT.current = t
+    if (prev == null || !project || t <= prev || t - prev > 1.5) return
+    const done = project.scenes.filter((s) => prev < s.end - 0.3 && t >= s.end - 0.3 && !watched.has(s.id))
+    if (!done.length) return
+    const next = new Set([...watched, ...done.map((s) => s.id)])
+    setWatched(next)
+    localStorage.setItem(watchedKey, JSON.stringify([...next]))
+  }, [project, watched, watchedKey])
 
   const refresh = useCallback(() => getQuestions(slug, lesson).then(setQuestions, () => {}), [slug, lesson])
   useEffect(() => {
@@ -69,29 +85,29 @@ export function LessonPage() {
               initialTime={time}
               poster={info?.thumbnail ? fileUrl(slug, info.thumbnail) : null}
               markers={questions.map((q) => ({ id: q.id, at: q.at, label: q.text }))}
-              onTime={setTime}
+              onTime={onTime}
               onPause={(t) => { setTime(t); setFocusKey((k) => k + 1) }}
             />
           )}
-          <div className="flex flex-col gap-1">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight">{title}</h1>
-            {info?.description && <p className="text-muted-foreground">{info.description}</p>}
-          </div>
           {project && (
-            <nav className="flex flex-wrap gap-2" aria-label="Chapters">
-              {project.scenes.map((s) => (
-                <Button
-                  key={s.id}
-                  variant={s.id === current ? "secondary" : "ghost"}
-                  size="sm"
-                  title={script[s.id]}
-                  onClick={() => { player.current?.seek(s.start); setTime(s.start) }}
-                  className="gap-2"
-                >
-                  <span className="text-muted-foreground tabular-nums">{clock(s.start)}</span>
-                  {s.title || titleCase(s.id)}
-                </Button>
-              ))}
+            <nav aria-label="Chapters" className="grid gap-1 sm:grid-cols-2">
+              {project.scenes.map((s) => {
+                const state = s.id === current ? "current" : watched.has(s.id) ? "watched" : "todo"
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    data-state={state}
+                    title={script[s.id]}
+                    onClick={() => { player.current?.seek(s.start); setTime(s.start) }}
+                    className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted", state === "current" && "bg-secondary")}
+                  >
+                    <CircleCheckIcon aria-hidden className={cn("size-5 shrink-0", state === "watched" ? "text-success" : state === "current" ? "text-warning" : "text-muted-foreground/40")} />
+                    <span className="w-11 shrink-0 font-medium tabular-nums">{clock(s.start)}</span>
+                    <span className="truncate">{s.title || titleCase(s.id)}</span>
+                  </button>
+                )
+              })}
             </nav>
           )}
         </div>
