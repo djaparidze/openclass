@@ -19,7 +19,9 @@ Research the topic (primary sources: docs, specs, papers, source code; list them
 # <Course title>
 
 **The one idea:** <one sentence the learner should be able to say at the end>
+
 **Assumes you know:** <prerequisites>
+
 **Length:** ~<N> min, <M> lessons
 
 ## Lessons

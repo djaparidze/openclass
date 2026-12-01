@@ -1,7 +1,9 @@
 # LoRA, visually
 
 **The one idea:** a fine-tune can be a small, low-rank change ΔW = B·A added to frozen weights W₀.
+
 **Assumes you know:** what a matrix is, and that training nudges weights downhill on a loss.
+
 **Length:** ~1 min, 1 lesson (an example course that ships with OpenClass)
 
 ## Lessons
