@@ -97,7 +97,7 @@ export async function startServer({ home, port = 3360, appDir = join(PKG, "app",
         if (req.method === "GET") return json(200, listQuestions(home, k[1], url.searchParams.get("lesson") || undefined));
         if (req.method === "POST") {
           const b = await readBody(req);
-          try { return json(201, addQuestion(home, k[1], { lesson: b.lesson, at: b.at, text: b.text })); } catch (e) { return json(e.status ?? 400, { error: e.message }); }
+          try { return json(201, addQuestion(home, k[1], { lesson: b.lesson, at: b.at, text: b.text, marks: b.marks })); } catch (e) { return json(e.status ?? 400, { error: e.message }); }
         }
       }
       if (raw === "/api/listener") return json(200, { alive: listenerAlive(home) });

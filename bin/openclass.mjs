@@ -60,11 +60,18 @@ try {
         throw e;
       }
       if (!q) { console.log("no question yet (run openclass next again)"); process.exit(2); }
+      let marked = "";
+      if (q.marks?.length) {
+        const { markedStill } = await import("../engine/still.mjs");
+        const spots = q.marks.map((m) => (m.w || m.h ? `box ${m.x},${m.y} ${m.w}×${m.h}` : `spot ${m.x},${m.y}`)).join("; ");
+        const file = await markedStill(home, q.course, q).catch((e) => `(could not render: ${e.message})`);
+        marked = `the learner marked ${q.marks.length} ${q.marks.length === 1 ? "spot" : "spots"} on the frame (1920×1080 pixels): ${spots}\nmarked still: ${file}  (look at it: the marks are what "this" means)`;
+      }
       const build = q.context?.scene ? join(home, q.course, "lessons", q.lesson, "scenes", q.context.scene, "build.mjs") : "";
       console.log([
         `question: ${q.id}`, `course: ${q.course}`, `lesson: ${q.lesson}`, `at: ${clock(q.at)}`,
         `scene: ${q.context?.scene ?? "-"} (${q.context?.sceneAt ?? 0}s into it)`, build && `scene build: ${build}`,
-        "", "narration for this scene:", q.context?.script || "(no script)", "", "the learner asks:", q.text, "",
+        "", "narration for this scene:", q.context?.script || "(no script)", "", "the learner asks:", q.text, marked ? "" : undefined, marked || undefined, "",
         `reply with: openclass answer ${q.course} ${q.id}   (markdown on stdin)`,
       ].filter((x) => x !== false && x !== undefined).join("\n"));
       process.exit(0);

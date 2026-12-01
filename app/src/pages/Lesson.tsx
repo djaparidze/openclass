@@ -12,7 +12,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ask, clock, fileUrl, events, getCourse, getListener, getProject, getQuestions, type Course, type Project, type Question } from "@/lib/api"
+import { ask, clock, fileUrl, type Mark, events, getCourse, getListener, getProject, getQuestions, type Course, type Project, type Question } from "@/lib/api"
 
 /** "## grid" sections of script.md → { grid: "first sentence…" } */
 function parseScript(md: string): Record<string, string> {
@@ -37,6 +37,7 @@ export function LessonPage() {
   const [error, setError] = useState<string | null>(null)
   const [time, setTime] = useState(Number(params.get("t") ?? 0) || 0)
   const [focusKey, setFocusKey] = useState(0)
+  const [marks, setMarks] = useState<Mark[]>([])
   const watchedKey = `openclass:watched:${slug}/${lesson}`
   const [watched, setWatched] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem(watchedKey) ?? "[]")))
   const lastT = useRef<number | null>(null)
@@ -83,6 +84,8 @@ export function LessonPage() {
               base={`/files/${slug}/lessons/${lesson}`}
               project={project}
               initialTime={time}
+              marks={marks}
+              onMarksChange={setMarks}
               poster={info?.thumbnail ? fileUrl(slug, info.thumbnail) : null}
               markers={questions.map((q) => ({ id: q.id, at: q.at, label: q.text }))}
               onTime={onTime}
@@ -122,10 +125,13 @@ export function LessonPage() {
                   questions={questions}
                   focusKey={focusKey}
                   onJump={(t) => { player.current?.pause(); player.current?.seek(t); setTime(t) }}
+                  marked={marks.length}
+                  onClearMarks={() => setMarks([])}
                   onAsk={async (text) => {
                     player.current?.pause()
                     const at = player.current?.time() ?? time
-                    const q = await ask(slug, { lesson, at, text })
+                    const q = await ask(slug, { lesson, at, text, marks })
+                    setMarks([])
                     setQuestions((qs) => [...qs, q])
                   }}
                 />

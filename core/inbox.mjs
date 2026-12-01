@@ -19,17 +19,30 @@ const writeJson = (file, x) => {
 const readJson = (f) => JSON.parse(readFileSync(f, "utf8"));
 const qdir = (home, slug) => join(home, slug, "questions");
 
-export function addQuestion(home, slug, { lesson, at, text }) {
+/** Spots or boxes the learner marked on the paused frame, in frame pixels (1920×1080): [{x, y, w, h}], w = h = 0 for a spot. */
+function cleanMarks(marks) {
+  if (marks == null) return [];
+  if (!Array.isArray(marks) || marks.length > 12) throw new Error("marks must be a list of at most 12 spots or boxes");
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)));
+  return marks.map((m) => {
+    if (!m || ![m.x, m.y, m.w ?? 0, m.h ?? 0].every((v) => typeof v === "number" && Number.isFinite(v))) throw new Error("marks must have numeric x, y, w, h");
+    const x = clamp(m.x, 0, 1920), y = clamp(m.y, 0, 1080);
+    return { x, y, w: clamp(m.w ?? 0, 0, 1920 - x), h: clamp(m.h ?? 0, 0, 1080 - y) };
+  });
+}
+
+export function addQuestion(home, slug, { lesson, at, text, marks }) {
   const course = readCourse(home, slug);
   if (!course.lessons.some((l) => l.id === lesson)) throw new Error(`no lesson "${lesson}" in ${slug}`);
   if (!(typeof at === "number" && Number.isFinite(at) && at >= 0)) throw new Error("at must be a time in seconds ≥ 0");
   if (!String(text ?? "").trim()) throw new Error("the question is empty");
+  const clean = cleanMarks(marks);
   const dir = qdir(home, slug);
   mkdirSync(dir, { recursive: true });
   const n = readdirSync(dir).filter((d) => /^q\d+/.test(d)).length + 1;
   const id = `q${String(n).padStart(3, "0")}-${Date.now().toString(36)}`;
   mkdirSync(join(dir, id));
-  const q = { id, lesson, at: Math.round(at * 10) / 10, text: String(text).trim(), status: "pending", asked: new Date().toISOString(), context: questionContext(home, slug, lesson, at) };
+  const q = { id, lesson, at: Math.round(at * 10) / 10, text: String(text).trim(), marks: clean, status: "pending", asked: new Date().toISOString(), context: questionContext(home, slug, lesson, at) };
   writeJson(join(dir, id, "question.json"), q);
   return q;
 }

@@ -107,4 +107,21 @@ describe("inbox", () => {
     expect(() => addQuestion(home, "lora-math", { lesson: "99-nope", at: 1, text: "x" })).toThrow(/lesson/);
     expect(() => addQuestion(home, "nope", { lesson: "01-math-tour", at: 1, text: "x" })).toThrow(/not found/i);
   });
+
+  it("a question can carry marks on the frame (clamped, at most 12)", () => {
+    const q = addQuestion(home, "lora-math", { lesson: "01-math-tour", at: 31.4, text: "why these?", marks: [{ x: 100, y: 200, w: 0, h: 0 }, { x: 1900, y: 1000, w: 300, h: 300 }] });
+    expect(q.marks).toEqual([{ x: 100, y: 200, w: 0, h: 0 }, { x: 1900, y: 1000, w: 20, h: 80 }]);
+    expect(() => addQuestion(home, "lora-math", { lesson: "01-math-tour", at: 1, text: "x", marks: [{ x: "a", y: 1 }] })).toThrow(/marks/);
+    expect(() => addQuestion(home, "lora-math", { lesson: "01-math-tour", at: 1, text: "x", marks: Array(13).fill({ x: 1, y: 1, w: 0, h: 0 }) })).toThrow(/marks/);
+    expect(ask("no marks").marks).toEqual([]);
+  });
+
+  it("the marked still shows the frame the learner asked about, with the marks drawn", async () => {
+    const q = addQuestion(home, "lora-math", { lesson: "01-math-tour", at: 31.4, text: "this?", marks: [{ x: 960, y: 540, w: 200, h: 120 }] });
+    const { markedStill } = await import("../engine/still.mjs");
+    const file = await markedStill(home, "lora-math", q);
+    expect(file).toBe(join(home, "lora-math/questions", q.id, "marked.png"));
+    const png = readFileSync(file);
+    expect(png.readUInt32BE(16)).toBe(960);
+  }, 60_000);
 });

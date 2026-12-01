@@ -61,3 +61,26 @@ test("ask round trip", async ({ page }) => {
   const text = await page.locator("body").innerText();
   expect(text).not.toMatch(/\d+\.\d{2,}\s*s\b|frame \d+|\bms\b/);
 });
+
+test("while paused you can mark spots and boxes on the frame; they go with the question", async ({ page }) => {
+  await page.goto("/c/lora-math/01-math-tour?t=40");
+  await expect(page.locator('[data-ready="1"]')).toBeVisible();
+  const layer = page.getByTestId("mark-layer");
+  const b = (await layer.boundingBox())!;
+  const at = (fx: number, fy: number) => [b.x + (fx / 1920) * b.width, b.y + (fy / 1080) * b.height] as const;
+  // a spot, a second spot, a dragged box
+  await page.mouse.click(...at(500, 400));
+  await page.mouse.click(...at(1200, 300));
+  await page.mouse.move(...at(800, 600)); await page.mouse.down(); await page.mouse.move(...at(1000, 760), { steps: 5 }); await page.mouse.up();
+  await expect(page.getByTestId("mark")).toHaveCount(3);
+  await page.mouse.click(...at(1200, 300)); // clicking a mark again removes it
+  await expect(page.getByTestId("mark")).toHaveCount(2);
+  await expect(page.getByText("2 marked on the frame")).toBeVisible();
+  await page.getByLabel(/Ask about this moment/).fill("why these?");
+  await page.getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByTestId("mark")).toHaveCount(0); // cleared after asking
+  const qs = JSON.parse(spawnSync(process.execPath, ["-e", `import("./core/inbox.mjs").then(m=>console.log(JSON.stringify(m.listQuestions(${JSON.stringify(E2E_HOME)},"lora-math"))))`], { encoding: "utf8" }).stdout);
+  const q = qs.find((x: { text: string }) => x.text === "why these?");
+  expect(q.marks).toHaveLength(2);
+  expect(q.marks[1].w).toBeGreaterThan(150);
+});

@@ -4,7 +4,7 @@ import { PauseIcon, PlayIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { clock, type Project } from "@/lib/api"
+import { clock, type Mark, type Project } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { AudioClock } from "@/player/clock"
 import { loadFonts, loadScene, localFrame, sceneAt, type Scene } from "@/player/scenes"
@@ -23,6 +23,9 @@ type Props = {
   onTime?: (t: number) => void
   onPause?: (t: number) => void
   onMarker?: (id: string) => void
+  /** Spots and boxes marked on the paused frame; editable when onMarksChange is given. */
+  marks?: Mark[]
+  onMarksChange?: (marks: Mark[]) => void
   /** Shown over the canvas until playback starts (the lesson thumbnail). */
   poster?: string | null
   ref?: Ref<PlayerHandle>
@@ -30,7 +33,7 @@ type Props = {
 }
 
 /** Live Lottie playback: one CanvasKit surface, every frame draws the scene at the clock's time. */
-export function LottiePlayer({ base, project, markers = [], initialTime = 0, onTime, onPause, onMarker, poster, ref, className }: Props) {
+export function LottiePlayer({ base, project, markers = [], initialTime = 0, onTime, onPause, onMarker, marks = [], onMarksChange, poster, ref, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const clockRef = useRef<AudioClock | null>(null)
   const dirty = useRef(true)
@@ -66,9 +69,12 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
     setPlaying(false)
     cb.current.onPause?.(c.now())
   }, [])
+  const marksRef = useRef({ marks, onMarksChange })
+  marksRef.current = { marks, onMarksChange }
   const play = useCallback(() => {
     const c = clockRef.current
     if (!c || c.playing) return
+    if (marksRef.current.marks.length) marksRef.current.onMarksChange?.([])
     void c.play()
     setPlaying(true)
   }, [])
@@ -173,6 +179,9 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
             {fatal ?? sceneError ?? "Loading…"}
           </div>
         )}
+        {onMarksChange && !playing && started && !loading && !fatal && (
+          <MarkLayer marks={marks} onChange={onMarksChange} size={project.size} />
+        )}
         {poster && !playing && !started && (
           <img src={poster} alt="" data-testid="poster" className="pointer-events-none absolute inset-0 size-full object-cover" />
         )}
@@ -225,5 +234,43 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
         </div>
       </div>
     </div>
+  )
+}
+
+/** Paused frame: click to mark a spot, drag to mark a box, click a mark again to remove it. Frame-pixel coordinates. */
+function MarkLayer({ marks, onChange, size: [W, H] }: { marks: Mark[]; onChange: (m: Mark[]) => void; size: [number, number] }) {
+  const svg = useRef<SVGSVGElement>(null)
+  const start = useRef<{ x: number; y: number } | null>(null)
+  const [draft, setDraft] = useState<Mark | null>(null)
+  const pt = (e: React.PointerEvent) => {
+    const r = svg.current!.getBoundingClientRect()
+    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }
+  }
+  const box = (a: { x: number; y: number }, b: { x: number; y: number }): Mark =>
+    ({ x: Math.round(Math.min(a.x, b.x)), y: Math.round(Math.min(a.y, b.y)), w: Math.round(Math.abs(a.x - b.x)), h: Math.round(Math.abs(a.y - b.y)) })
+  return (
+    <svg
+      ref={svg}
+      data-testid="mark-layer"
+      viewBox={`0 0 ${W} ${H}`}
+      className="absolute inset-0 size-full cursor-crosshair touch-none"
+      onPointerDown={(e) => { start.current = pt(e); svg.current!.setPointerCapture(e.pointerId) }}
+      onPointerMove={(e) => { if (start.current) { const b = box(start.current, pt(e)); setDraft(b.w > 16 || b.h > 16 ? b : null) } }}
+      onPointerUp={(e) => {
+        const s = start.current
+        start.current = null
+        setDraft(null)
+        if (!s) return
+        const p = pt(e), b = box(s, p)
+        if (b.w > 16 && b.h > 16) return onChange([...marks, b])
+        const hit = marks.findIndex((m) => (m.w || m.h ? p.x >= m.x && p.x <= m.x + m.w && p.y >= m.y && p.y <= m.y + m.h : Math.hypot(p.x - m.x, p.y - m.y) < 44))
+        onChange(hit >= 0 ? marks.filter((_, i) => i !== hit) : [...marks, { x: Math.round(p.x), y: Math.round(p.y), w: 0, h: 0 }])
+      }}
+    >
+      {marks.map((m, i) => m.w || m.h
+        ? <rect key={i} data-testid="mark" x={m.x} y={m.y} width={m.w} height={m.h} rx={14} className="fill-warning/15 stroke-warning" strokeWidth={6} />
+        : <circle key={i} data-testid="mark" cx={m.x} cy={m.y} r={30} className="fill-warning/20 stroke-warning" strokeWidth={6} />)}
+      {draft && <rect x={draft.x} y={draft.y} width={draft.w} height={draft.h} rx={14} className="fill-warning/10 stroke-warning" strokeWidth={4} strokeDasharray="14 10" />}
+    </svg>
   )
 }

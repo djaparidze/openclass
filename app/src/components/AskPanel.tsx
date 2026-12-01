@@ -15,10 +15,13 @@ type Props = {
   focusKey: number
   onAsk: (text: string) => Promise<void>
   onJump: (at: number) => void
+  /** How many spots/boxes are marked on the paused frame. */
+  marked?: number
+  onClearMarks?: () => void
 }
 
 /** Ask about the moment you paused on; past questions and answers, newest first. */
-export function AskPanel({ at, questions, focusKey, onAsk, onJump }: Props) {
+export function AskPanel({ at, questions, focusKey, onAsk, onJump, marked = 0, onClearMarks }: Props) {
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,6 +59,11 @@ export function AskPanel({ at, questions, focusKey, onAsk, onJump }: Props) {
             aria-invalid={!!error || undefined}
           />
           {error && <FieldError>{error}</FieldError>}
+          <p className="text-xs text-muted-foreground">
+            {marked > 0
+              ? <>{marked} marked on the frame · <button type="button" className="underline" onClick={onClearMarks}>Clear</button></>
+              : "Paused? Click the video to mark what you mean, or drag a box."}
+          </p>
         </Field>
         <Button type="submit" disabled={busy} className="self-end">
           {busy ? <Spinner data-icon="inline-start" /> : <SendIcon data-icon="inline-start" />}

@@ -72,3 +72,34 @@ export async function thumbnail(dir, sceneId, frame) {
   writeFileSync(pj, JSON.stringify(project, null, 2) + "\n");
   return out;
 }
+
+/** The frame a question was asked at (960×540), with the learner's marks drawn on it → questions/<qid>/marked.png. */
+export async function markedStill(home, slug, q) {
+  const dir = join(home, slug, "lessons", q.lesson);
+  const scene = q.context?.scene;
+  if (!scene) throw new Error("the question has no scene");
+  const ck = await canvasKit();
+  const { project, fonts } = loadLesson(dir);
+  const { anim, error } = loadScene(ck, dir, scene, fonts);
+  if (!anim) throw new Error(`${scene}: ${error}`);
+  const [W, H] = project.size ?? [1920, 1080], k = 0.5;
+  const frame = Math.min(Math.round(anim.duration() * anim.fps()) - 1, Math.max(0, Math.round((q.context.sceneAt ?? 0) * anim.fps())));
+  const surface = ck.MakeSurface(W * k, H * k), c = surface.getCanvas();
+  c.clear(ck.Color(244, 243, 239, 1));
+  anim.seekFrame(frame);
+  anim.render(c, ck.LTRBRect(0, 0, W * k, H * k));
+  const paint = new ck.Paint();
+  paint.setAntiAlias(true);
+  paint.setStyle(ck.PaintStyle.Stroke);
+  paint.setStrokeWidth(4);
+  paint.setColor(ck.Color(232, 150, 20, 1));
+  for (const m of q.marks ?? []) {
+    if (m.w > 4 && m.h > 4) c.drawRRect(ck.RRectXY(ck.LTRBRect(m.x * k, m.y * k, (m.x + m.w) * k, (m.y + m.h) * k), 8, 8), paint);
+    else c.drawCircle(m.x * k, m.y * k, 22, paint);
+  }
+  surface.flush();
+  const out = join(home, slug, "questions", q.id, "marked.png");
+  writeFileSync(out, surface.makeImageSnapshot().encodeToBytes());
+  surface.delete(); anim.delete();
+  return out;
+}

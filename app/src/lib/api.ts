@@ -4,8 +4,10 @@ export type CourseSummary = { slug: string; title: string; description: string; 
 export type Course = CourseSummary & { plan: string | null }
 export type SceneDef = { id: string; title?: string; start: number; end: number }
 export type Project = { title: string; fps: number; size: [number, number]; audio?: string | null; duration: number; fonts: string[]; scenes: SceneDef[] }
+/** A spot (w = h = 0) or box the learner marked on the paused frame, in frame pixels (1920×1080). */
+export type Mark = { x: number; y: number; w: number; h: number }
 export type Question = {
-  id: string; lesson: string; at: number; text: string; status: "pending" | "working" | "answered"; asked: string
+  id: string; lesson: string; at: number; text: string; marks?: Mark[]; status: "pending" | "working" | "answered"; asked: string
   context?: { scene: string | null; sceneAt: number | null; script: string }; answer: string | null
 }
 export type ServerEvent = { type: "question"; course: string; id: string; lesson: string; status: Question["status"] } | { type: "listener"; alive: boolean }
@@ -28,7 +30,7 @@ export const getProject = (slug: string, lesson: string) =>
     return { ...p, size: p.size ?? [1920, 1080], fonts: p.fonts ?? [] }
   })
 export const getQuestions = (slug: string, lesson: string) => fetch(`/api/courses/${slug}/questions?lesson=${encodeURIComponent(lesson)}`).then((r) => json<Question[]>(r))
-export const ask = (slug: string, b: { lesson: string; at: number; text: string }) => post(`/api/courses/${slug}/questions`, b).then((r) => json<Question>(r))
+export const ask = (slug: string, b: { lesson: string; at: number; text: string; marks?: Mark[] }) => post(`/api/courses/${slug}/questions`, b).then((r) => json<Question>(r))
 export const getListener = () => fetch("/api/listener").then((r) => json<{ alive: boolean }>(r))
 
 /** Server-sent events; returns close(). */

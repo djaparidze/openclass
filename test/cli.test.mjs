@@ -63,4 +63,13 @@ describe("cli", () => {
     expect(r.stdout.trim()).toBe(join(home, "lora-math/lessons/01-math-tour/thumbnail.png"));
     expect(oc(["thumb", "lora-math", "01-math-tour", "grid"]).status).toBe(1);
   });
+
+  it("next prints the marks and the marked still", () => {
+    oc(["list"]);
+    addQuestion(home, "lora-math", { lesson: "01-math-tour", at: 31.4, text: "what is this?", marks: [{ x: 960, y: 540, w: 0, h: 0 }] });
+    const r = oc(["next", "--timeout", "5"]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("the learner marked 1 spot");
+    expect(r.stdout).toMatch(/marked still: .*marked\.png/);
+  });
 });
