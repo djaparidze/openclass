@@ -2,7 +2,7 @@
 // in project.json from each lottie.json's length (op / fr).
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REGISTER = fileURLToPath(new URL("./register.mjs", import.meta.url));
@@ -18,7 +18,8 @@ function run(cwd, file) {
 }
 
 /** @returns {Promise<{built: string[], failed: {id: string, error: string}[]}>} */
-export async function buildLesson(dir, { scene } = {}) {
+export async function buildLesson(dirIn, { scene } = {}) {
+  const dir = resolve(dirIn);
   const pfile = join(dir, "project.json");
   const project = JSON.parse(readFileSync(pfile, "utf8"));
   const ids = project.scenes.map((s) => s.id).filter((id) => !scene || id === scene);

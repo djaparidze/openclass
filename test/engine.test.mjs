@@ -21,6 +21,13 @@ describe("engine", () => {
     expect(p.scenes.find((s) => s.id === "outer")).toMatchObject({ start: 57, end: 70 });
   }, 120_000);
 
+  it("accepts a relative lesson path", async () => {
+    const dir = fresh();
+    const { relative } = await import("node:path");
+    const r = await buildLesson(relative(process.cwd(), dir), { scene: "formula" });
+    expect(r.failed).toEqual([]);
+  }, 60_000);
+
   it("scene build error is reported, not thrown", async () => {
     const dir = fresh();
     const p = JSON.parse(readFileSync(join(dir, "project.json"), "utf8"));
