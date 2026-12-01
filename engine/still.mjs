@@ -1,6 +1,6 @@
 // Render frames of a scene to PNG, headless: how the agent looks at its own work.
 // Output: <lesson>/.stills/<scene>-f<N>.png, or <scene>-sheet.png with {sheet: true}.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { canvasKit, loadLesson, loadScene } from "./lib.mjs";
 
@@ -59,4 +59,16 @@ export async function stills(dir, sceneId, frames = [], { sheet = false, scale =
   }
   anim.delete();
   return files;
+}
+
+/** The lesson's thumbnail: one LOCAL frame of a scene at 960×540 → <lesson>/thumbnail.png; recorded in project.json. */
+export async function thumbnail(dir, sceneId, frame) {
+  const [file] = await stills(dir, sceneId, [frame], { scale: 0.5 });
+  const out = join(dir, "thumbnail.png");
+  writeFileSync(out, readFileSync(file));
+  const pj = join(dir, "project.json");
+  const project = JSON.parse(readFileSync(pj, "utf8"));
+  project.thumbnail = { scene: sceneId, frame: Math.round(frame) };
+  writeFileSync(pj, JSON.stringify(project, null, 2) + "\n");
+  return out;
 }

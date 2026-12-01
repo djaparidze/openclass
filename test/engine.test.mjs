@@ -40,4 +40,15 @@ describe("engine", () => {
     expect(r.failed[0].id).toBe("bad");
     expect(r.failed[0].error).toContain("kaboom in scene");
   }, 60_000);
+
+  it("thumbnail renders one frame and records it", async () => {
+    const dir = fresh();
+    const { thumbnail } = await import("../engine/still.mjs");
+    const file = await thumbnail(dir, "outer", 300);
+    expect(file).toBe(join(dir, "thumbnail.png"));
+    const png = readFileSync(file);
+    expect(png.subarray(1, 4).toString()).toBe("PNG");
+    expect(png.readUInt32BE(16)).toBe(960); // width
+    expect(JSON.parse(readFileSync(join(dir, "project.json"), "utf8")).thumbnail).toEqual({ scene: "outer", frame: 300 });
+  }, 60_000);
 });

@@ -13,7 +13,7 @@ describe("cli", () => {
   it("--help lists the commands", () => {
     const r = oc(["--help"]);
     expect(r.status).toBe(0);
-    for (const c of ["serve", "next", "answer", "new", "build", "check", "still", "list"]) expect(r.stdout).toContain(`openclass ${c}`);
+    for (const c of ["serve", "next", "answer", "new", "build", "check", "still", "thumb", "list"]) expect(r.stdout).toContain(`openclass ${c}`);
   });
 
   it("new then list", () => {
@@ -54,5 +54,13 @@ describe("cli", () => {
 
   it("unknown command exits 1", () => {
     expect(oc(["fly"]).status).toBe(1);
+  });
+
+  it("thumb writes the lesson thumbnail", () => {
+    oc(["list"]); // seeds the example
+    const r = oc(["thumb", "lora-math", "01-math-tour", "grid", "200"]);
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim()).toBe(join(home, "lora-math/lessons/01-math-tour/thumbnail.png"));
+    expect(oc(["thumb", "lora-math", "01-math-tour", "grid"]).status).toBe(1);
   });
 });

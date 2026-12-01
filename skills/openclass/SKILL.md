@@ -31,6 +31,7 @@ If `openclass` is not on the PATH, run it from the OpenClass checkout: `node <ch
 - `openclass build <course> <lesson> [scene]` — run scene `build.mjs` files, lay out `project.json`
 - `openclass check <course> <lesson> [scene]` — validate scenes (exit 1 on problems)
 - `openclass still <course> <lesson> <scene> [frames] [--sheet]` — PNG stills, to look at your own work
+- `openclass thumb <course> <lesson> <scene> <frame>` — save the reviewer-picked frame as the lesson thumbnail
 - `openclass next` / `openclass answer <course> <qid>` — the question loop
 - `openclass list` — courses and lesson status
 

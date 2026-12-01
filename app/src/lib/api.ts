@@ -1,8 +1,8 @@
 export type LessonStatus = "planned" | "scripted" | "built" | "broken"
-export type Lesson = { id: string; title: string; status: LessonStatus }
-export type CourseSummary = { slug: string; title: string; description: string; kind: "generated" | "youtube"; lessons: Lesson[]; openQuestions: number; broken?: boolean }
+export type Lesson = { id: string; title: string; status: LessonStatus; thumbnail?: string | null }
+export type CourseSummary = { slug: string; title: string; description: string; kind: "generated" | "youtube"; lessons: Lesson[]; thumbnail?: string | null; openQuestions: number; broken?: boolean }
 export type Course = CourseSummary & { plan: string | null }
-export type SceneDef = { id: string; start: number; end: number }
+export type SceneDef = { id: string; title?: string; start: number; end: number }
 export type Project = { title: string; fps: number; size: [number, number]; audio?: string | null; duration: number; fonts: string[]; scenes: SceneDef[] }
 export type Question = {
   id: string; lesson: string; at: number; text: string; status: "pending" | "working" | "answered"; asked: string
@@ -41,3 +41,6 @@ export function events(on: (e: ServerEvent) => void): () => void {
 
 /** m:ss — the only time format the UI shows. */
 export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`
+
+/** A course file's URL (thumbnails are course-relative paths). */
+export const fileUrl = (slug: string, rel: string) => `/files/${slug}/${rel}`

@@ -34,7 +34,8 @@ describe("home", () => {
     const cs = listCourses(home);
     expect(cs.map((c) => c.slug)).toEqual(["lora-math"]);
     expect(cs[0].title).toBe("LoRA, visually");
-    expect(cs[0].lessons).toEqual([{ id: "01-math-tour", title: "A tour of the math", status: "built" }]);
+    expect(cs[0].lessons).toEqual([{ id: "01-math-tour", title: "A tour of the math", status: "built", thumbnail: expect.stringMatching(/^lessons\/01-math-tour\/thumbnail\.png\?v=\d+$/) }]);
+    expect(cs[0].thumbnail).toBe(cs[0].lessons[0].thumbnail);
     expect(cs[0].openQuestions).toBe(0);
   });
 
@@ -96,5 +97,22 @@ describe("home", () => {
     mkdirSync(join(home, "not-a-course"));
     expect(() => listCourses(home)).not.toThrow();
     expect(listCourses(home).map((c) => c.slug)).not.toContain("not-a-course");
+  });
+
+  it("lesson and course thumbnails", () => {
+    const slug = createCourse(home, { title: "Thumbs" });
+    const c = join(home, slug);
+    writeFileSync(join(c, "course.json"), JSON.stringify({ title: "Thumbs", lessons: [{ id: "01-a" }, { id: "02-b" }] }));
+    mkdirSync(join(c, "lessons/01-a"), { recursive: true });
+    mkdirSync(join(c, "lessons/02-b"), { recursive: true });
+    let s = listCourses(home).find((x) => x.slug === slug);
+    expect(s.thumbnail).toBeNull();
+    expect(s.lessons[0].thumbnail).toBeNull();
+    writeFileSync(join(c, "lessons/02-b/thumbnail.png"), "png");
+    s = listCourses(home).find((x) => x.slug === slug);
+    expect(s.lessons[1].thumbnail).toMatch(/^lessons\/02-b\/thumbnail\.png\?v=\d+$/);
+    expect(s.thumbnail).toBe(s.lessons[1].thumbnail); // first lesson that has one
+    writeFileSync(join(c, "thumbnail.png"), "png");
+    expect(readCourse(home, slug).thumbnail).toMatch(/^thumbnail\.png\?v=\d+$/); // the course's own wins
   });
 });

@@ -40,5 +40,9 @@
       "start": 57,
       "end": 70
     }
-  ]
+  ],
+  "thumbnail": {
+    "scene": "outer",
+    "frame": 380
+  }
 }

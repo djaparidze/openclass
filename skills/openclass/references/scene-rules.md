@@ -47,3 +47,16 @@ openclass still <course> <lesson> <scene> 40,95,150,240 --sheet
 Give those stills, the narration line of each step and the teaching principles to a reviewer with no stake
 in the build (a fresh subagent, if your harness has them). Apply what is right, re-render the same steps,
 compare. Repeat until the reviewer has nothing important left.
+
+## Thumbnail
+
+Every lesson gets a thumbnail, and the **reviewer picks it** during the review: one `{scene, frame, reason}`
+from the stills it has seen. A good thumbnail is a fully built picture of the lesson's main idea that still
+reads at card size (≈ 320 px wide): one strong object, few words, no half-drawn parts, no chapter title card.
+
+```bash
+openclass thumb <course> <lesson> <scene> <frame>   # → lessons/<id>/thumbnail.png (960×540), recorded in project.json
+```
+
+The course card shows `thumbnail.png` in the course folder if there is one, else the first lesson's.
+Re-run `thumb` after the scene changes; the frame is kept in `project.json` as `thumbnail`.

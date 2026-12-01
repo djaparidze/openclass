@@ -19,3 +19,12 @@ test("new course dialog", async ({ page }) => {
   await dialog.getByRole("button", { name: "Create course" }).click();
   await expect(page).toHaveURL(/\/c\/fourier-slowly$/);
 });
+
+test("thumbnails show on the course card and the lesson row", async ({ page }) => {
+  await page.goto("/")
+  const img = page.getByRole("link", { name: /^LoRA, visually/ }).getByTestId("course-thumbnail")
+  await expect(img).toBeVisible()
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960)
+  await page.getByRole("link", { name: /^LoRA, visually/ }).click()
+  await expect(page.getByTestId("lesson-thumbnail")).toBeVisible()
+})

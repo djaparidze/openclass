@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
-import { getCourse, type Course, type LessonStatus } from "@/lib/api"
+import { fileUrl, getCourse, type Course, type LessonStatus } from "@/lib/api"
 
 const STATUS: Record<LessonStatus, { label: string; variant: "default" | "secondary" | "outline" | "destructive" }> = {
   planned: { label: "Planned", variant: "outline" },
@@ -58,6 +58,7 @@ export function CoursePage() {
                 const s = STATUS[l.status]
                 const body = (
                   <Card size="sm" className="transition-shadow hover:shadow-md">
+                    {l.thumbnail && <img src={fileUrl(slug, l.thumbnail)} alt="" className="aspect-video w-full object-cover" data-testid="lesson-thumbnail" />}
                     <CardHeader>
                       <CardDescription>Lesson {i + 1}</CardDescription>
                       <CardTitle className="flex items-center gap-2">

@@ -13,6 +13,7 @@ const HELP = `OpenClass: courses with an AI teacher inside, on your own machine.
   openclass build <course> <lesson> [scene]    run the scenes' build.mjs and lay out project.json
   openclass check <course> <lesson> [scene]    validate scenes against the player (exit 1 on problems)
   openclass still <course> <lesson> <scene> [frames,…] [--sheet]   render PNG stills of a scene
+  openclass thumb <course> <lesson> <scene> <frame>   save that frame as the lesson's thumbnail.png
   openclass list                               list courses and lesson status
 
 Options: --home <dir>   the course folder (default ~/OpenClass)
@@ -103,6 +104,12 @@ try {
       if (!args[2]) fail("usage: openclass still <course> <lesson> <scene> [frames,…] [--sheet]");
       const frames = args[3] ? args[3].split(",").map(Number) : [];
       for (const f of await stills(lessonDir(args[0], args[1]), args[2], frames, { sheet: !!o.sheet })) console.log(f);
+      break;
+    }
+    case "thumb": {
+      const { thumbnail } = await import("../engine/still.mjs");
+      if (!args[2] || !/^\d+$/.test(args[3] ?? "")) fail("usage: openclass thumb <course> <lesson> <scene> <frame>");
+      console.log(await thumbnail(lessonDir(args[0], args[1]), args[2], Number(args[3])));
       break;
     }
     case "list": {

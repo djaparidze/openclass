@@ -1,5 +1,5 @@
 // The course home: plain folders under ~/OpenClass (OPENCLASS_HOME), one per course.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,15 +42,21 @@ function countOpen(cdir) {
   return n;
 }
 
+/** "<rel>?v=<mtime>" when the course has that file, else null (the version busts the browser cache). */
+function asset(cdir, rel) {
+  try { return `${rel}?v=${Math.round(statSync(join(cdir, rel)).mtimeMs)}`; } catch { return null; }
+}
+
 function summary(home, slug) {
   const cdir = join(home, slug);
   let c;
   try { c = readJson(join(cdir, "course.json")); } catch { c = null; }
   if (!c || typeof c !== "object" || Array.isArray(c)) {
-    return { slug, title: slug, description: "This course's course.json could not be read.", kind: "generated", lessons: [], openQuestions: 0, broken: true };
+    return { slug, title: slug, description: "This course's course.json could not be read.", kind: "generated", lessons: [], thumbnail: null, openQuestions: 0, broken: true };
   }
-  const lessons = (Array.isArray(c.lessons) ? c.lessons : []).filter((l) => l && typeof l === "object" && l.id != null).map((l) => ({ id: String(l.id), title: String(l.title ?? l.id), status: lessonStatus(join(cdir, "lessons", String(l.id))) }));
-  return { slug, title: String(c.title ?? slug), description: String(c.description ?? ""), kind: c.kind === "youtube" ? "youtube" : "generated", lessons, openQuestions: countOpen(cdir) };
+  const lessons = (Array.isArray(c.lessons) ? c.lessons : []).filter((l) => l && typeof l === "object" && l.id != null).map((l) => ({ id: String(l.id), title: String(l.title ?? l.id), status: lessonStatus(join(cdir, "lessons", String(l.id))), thumbnail: validSlug(String(l.id)) ? asset(cdir, `lessons/${l.id}/thumbnail.png`) : null }));
+  const thumbnail = asset(cdir, "thumbnail.png") ?? lessons.find((l) => l.thumbnail)?.thumbnail ?? null;
+  return { slug, title: String(c.title ?? slug), description: String(c.description ?? ""), kind: c.kind === "youtube" ? "youtube" : "generated", lessons, thumbnail, openQuestions: countOpen(cdir) };
 }
 
 export function listCourses(home) {

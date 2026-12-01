@@ -80,7 +80,7 @@ export function LessonPage() {
                   className="gap-2"
                 >
                   <span className="text-muted-foreground tabular-nums">{clock(s.start)}</span>
-                  {titleCase(s.id)}
+                  {s.title || titleCase(s.id)}
                 </Button>
               ))}
             </nav>

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
-import { getCourses, type CourseSummary } from "@/lib/api"
+import { fileUrl, getCourses, type CourseSummary } from "@/lib/api"
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`
 
@@ -46,6 +46,7 @@ export function Home() {
             {courses.map((c) => (
               <Link key={c.slug} to={`/c/${c.slug}`} className="rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                 <Card className="h-full transition-shadow hover:shadow-md">
+                  {c.thumbnail && <img src={fileUrl(c.slug, c.thumbnail)} alt="" className="aspect-video w-full object-cover" data-testid="course-thumbnail" />}
                   <CardHeader>
                     <CardTitle>{c.title}</CardTitle>
                     <CardDescription className="line-clamp-2">{c.description || "No description yet."}</CardDescription>
