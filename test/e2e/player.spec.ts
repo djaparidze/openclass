@@ -110,3 +110,10 @@ test("while playing, the controls hide after a few still seconds and come back o
   await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2);
   await expect(controls).toHaveAttribute("data-shown", "1");
 });
+
+test("the controls hide after pressing play even if the mouse never moves again", async ({ page }) => {
+  await page.goto("/c/lora-math/01-math-tour?t=2");
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  await page.getByTestId("video").getByRole("button", { name: "Play" }).click();
+  await expect(page.getByTestId("controls")).toHaveCSS("opacity", "0", { timeout: 5000 }); // really invisible, not just flagged
+});

@@ -195,7 +195,7 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
           data-shown={!playing || active ? "1" : "0"}
           className={cn(
             "absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-linear-to-t from-black/70 via-black/35 to-transparent px-4 pt-10 pb-3 text-white transition-opacity duration-300",
-            !playing || active ? "opacity-100" : "opacity-0 focus-within:opacity-100"
+            !playing || active ? "opacity-100" : "opacity-0 has-[:focus-visible]:opacity-100"
           )}
         >
           <div className="relative">

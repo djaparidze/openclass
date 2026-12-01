@@ -12,6 +12,30 @@ Courses with an AI teacher inside, on your own machine.
 > Status: early. This version has the engine, the course pages, the live player and text answers.
 > Next: answer scenes played in place, YouTube videos and playlists as courses, an editing mode, voice and MP4 rendering.
 
+## What it makes
+
+![A tour of the example lesson](docs/media/tour.gif)
+
+Five scenes from the example lesson (`examples/lora-math`). Every number and curve is worked out when the lesson is
+built, then baked into plain Lottie.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/formula.gif" alt="Formula scene"><br>TeX formulas, drawn symbol by symbol. <i>MathJax</i></td>
+<td width="50%"><img src="docs/media/spectrum.gif" alt="Spectrum scene"><br>Singular values of two matrices, bars morph between them. <i>ml-matrix, d3</i></td>
+</tr>
+<tr>
+<td><img src="docs/media/grid.gif" alt="Grid scene"><br>A matrix moves the whole plane; a rank-1 update pushes it along one line. <i>plain JS</i></td>
+<td><img src="docs/media/landscape.gif" alt="Landscape scene"><br>A loss landscape with two ways downhill. <i>d3-contour, d3-scale-chromatic</i></td>
+</tr>
+<tr>
+<td><img src="docs/media/outer.gif" alt="Outer product scene"><br>A heatmap filled cell by cell: one column times one row. <i>d3-scale-chromatic</i></td>
+<td><img src="docs/media/player.gif" alt="The lesson page"><br>The lesson page: play, pause, jump by chapter, ask about the moment.</td>
+</tr>
+</table>
+
+Make them again with `node scripts/readme-gifs.mjs` (needs ffmpeg).
+
 ## Install
 
 ```bash
