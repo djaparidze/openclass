@@ -37,6 +37,11 @@ write(doc({ name: "why-low-rank", frames: FRAMES, size: [1920, 1080], bg: K.pape
 - Nothing extra: every line, border, frame and divider must carry meaning. No divider lines above content, no double
   borders (show "active" one way), no empty or cut-off placeholder cards.
 - Red only for errors, costs and warnings, never for normal content or highlights.
+- Chapter opening: the chapter title appears large in the centre of an empty screen for ~1.5 s, then shrinks into
+  the small badge at the top left (or fades) as the first picture arrives. Never start a chapter with only the small
+  corner title over the content.
+- Balance: the picture sits in the middle of the frame. When there is one thing on screen it is centred; it moves
+  aside only when the second thing arrives. No half of the screen stays empty for long.
 - No crossing or overlapping lines: a band, frame or outline never crosses matrix brackets, card borders or another
   outline, and neighbouring outlines never touch. Mark a row or a matrix one way (a tint or an outline), not both.
 
