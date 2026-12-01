@@ -4,16 +4,22 @@
   "description": "Courses with an AI teacher inside, on your own machine: Lottie lessons written by your agent, and questions answered while you watch.",
   "license": "MIT",
   "type": "module",
-  "bin": { "openclass": "bin/openclass.mjs" },
+  "bin": {
+    "openclass": "bin/openclass.mjs"
+  },
   "exports": {
     "./kit": "./engine/lottie-kit.mjs",
     "./math": "./engine/math.mjs",
     "./package.json": "./package.json"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "npm run build && playwright test",
+    "build": "npm --prefix app run build",
+    "dev": "node bin/openclass.mjs serve & npm --prefix app run dev"
   },
   "dependencies": {
     "canvaskit-wasm": "^0.41.1",
@@ -28,5 +34,17 @@
   "devDependencies": {
     "@playwright/test": "^1.57.0",
     "vitest": "^3.2.4"
-  }
+  },
+  "files": [
+    "bin",
+    "core",
+    "engine",
+    "server",
+    "app/dist",
+    "examples",
+    "fonts",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ]
 }

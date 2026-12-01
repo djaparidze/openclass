@@ -1,0 +1,20 @@
+import { test, expect } from "@playwright/test";
+
+test("home lists the example course", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "OpenClass" })).toBeVisible();
+  await expect(page.getByText("LoRA, visually")).toBeVisible();
+  await expect(page.getByText("1 lesson")).toBeVisible();
+});
+
+test("new course dialog", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New course" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Create course" }).click();
+  await expect(dialog.getByText("Give the course a title")).toBeVisible();
+  await dialog.getByLabel("Title").fill("Fourier, slowly");
+  await dialog.getByLabel("Description").fill("Waves as sums of circles.");
+  await dialog.getByRole("button", { name: "Create course" }).click();
+  await expect(page).toHaveURL(/\/c\/fourier-slowly$/);
+});
