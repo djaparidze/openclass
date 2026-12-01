@@ -57,7 +57,8 @@ export async function startServer({ home, port = 3360, appDir = join(PKG, "app",
   let snap = snapshot(home), alive = listenerAlive(home);
   const broadcast = (ev, data) => { for (const c of clients) c.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`); };
   const timer = setInterval(() => {
-    const now = snapshot(home);
+    let now;
+    try { now = snapshot(home); } catch { return; } // never let one bad folder stop the server
     for (const [k, v] of now) if (snap.get(k)?.status !== v.status) broadcast("question", v);
     snap = now;
     const a = listenerAlive(home);
@@ -67,6 +68,14 @@ export async function startServer({ home, port = 3360, appDir = join(PKG, "app",
 
   const server = http.createServer(async (req, res) => {
     const json = (code, x) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(x)); };
+    // Local only: refuse other Host names (DNS rebinding) and cross-site or non-JSON writes (a web page posting a "question").
+    const local = (h) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(h ?? "");
+    if (!local(req.headers.host)) return json(403, { error: "forbidden host" });
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      const origin = req.headers.origin;
+      if (origin && !local(origin.replace(/^https?:\/\//i, ""))) return json(403, { error: "cross-site request refused" });
+      if (!/^application\/json\b/i.test(req.headers["content-type"] ?? "")) return json(415, { error: "send JSON" });
+    }
     try {
       const raw = (req.url ?? "/").split("?")[0];
       const url = new URL(req.url ?? "/", "http://x");

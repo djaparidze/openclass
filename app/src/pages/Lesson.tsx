@@ -39,7 +39,7 @@ export function LessonPage() {
   useEffect(() => {
     getCourse(slug).then(setCourse, (e) => setError(e.message))
     getProject(slug, lesson).then(setProject, (e) => setError(e.message))
-    fetch(`/files/${slug}/lessons/${lesson}/script.md`).then((r) => (r.ok ? r.text() : "")).then((t) => setScript(parseScript(t)))
+    fetch(`/files/${slug}/lessons/${lesson}/script.md`).then((r) => (r.ok ? r.text() : "")).then((t) => setScript(parseScript(t)), () => {})
     getListener().then((l) => setAlive(l.alive), () => {})
     refresh()
     return events((e) => {

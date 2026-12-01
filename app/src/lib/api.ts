@@ -20,7 +20,13 @@ const post = (url: string, body: unknown) => fetch(url, { method: "POST", header
 export const getCourses = () => fetch("/api/courses").then((r) => json<CourseSummary[]>(r))
 export const getCourse = (slug: string) => fetch(`/api/courses/${slug}`).then((r) => json<Course>(r))
 export const createCourse = (b: { title: string; description: string }) => post("/api/courses", b).then((r) => json<{ slug: string }>(r))
-export const getProject = (slug: string, lesson: string) => fetch(`/api/courses/${slug}/lessons/${lesson}/project`).then((r) => json<Project>(r))
+export const getProject = (slug: string, lesson: string) =>
+  fetch(`/api/courses/${slug}/lessons/${lesson}/project`).then((r) => json<Project>(r)).then((p) => {
+    if (!p || !Array.isArray(p.scenes) || !p.scenes.every((s) => s && typeof s.id === "string" && Number.isFinite(s.start) && Number.isFinite(s.end)))
+      throw new Error("This lesson's project.json has no scenes list yet. Ask your agent to run openclass build.")
+    if (!Number.isFinite(p.duration) || p.duration <= 0) throw new Error("This lesson's project.json has no length yet. Ask your agent to run openclass build.")
+    return { ...p, size: p.size ?? [1920, 1080], fonts: p.fonts ?? [] }
+  })
 export const getQuestions = (slug: string, lesson: string) => fetch(`/api/courses/${slug}/questions?lesson=${encodeURIComponent(lesson)}`).then((r) => json<Question[]>(r))
 export const ask = (slug: string, b: { lesson: string; at: number; text: string }) => post(`/api/courses/${slug}/questions`, b).then((r) => json<Question>(r))
 export const getListener = () => fetch("/api/listener").then((r) => json<{ alive: boolean }>(r))

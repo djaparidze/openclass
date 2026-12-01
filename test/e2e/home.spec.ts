@@ -3,8 +3,9 @@ import { test, expect } from "@playwright/test";
 test("home lists the example course", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "OpenClass" })).toBeVisible();
-  await expect(page.getByText("LoRA, visually")).toBeVisible();
-  await expect(page.getByText("1 lesson")).toBeVisible();
+  const card = page.getByRole("link", { name: /^LoRA, visually/ });
+  await expect(card).toBeVisible();
+  await expect(card.getByText("1 lesson")).toBeVisible();
 });
 
 test("new course dialog", async ({ page }) => {

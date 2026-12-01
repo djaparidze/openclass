@@ -9,7 +9,7 @@ export class ListenerBusy extends Error {
   constructor() { super("another session is already listening"); this.name = "ListenerBusy"; }
 }
 
-const BEAT_MS = 5000, WAITING_STALE_MS = 15_000, IDLE_STALE_MS = 10 * 60_000;
+const BEAT_MS = 5000, WAITING_STALE_MS = 15_000, IDLE_STALE_MS = 3 * 60_000, CLAIM_STALE_MS = 10 * 60_000;
 
 const writeJson = (file, x) => {
   const tmp = `${file}.${process.pid}.tmp`;
@@ -56,6 +56,8 @@ export function answer(home, slug, id, markdown) {
   if (!/^q\d+-[a-z0-9]+$/.test(String(id)) || !existsSync(f)) throw new NotFound(`question "${id}"`);
   writeFileSync(join(qdir(home, slug), id, "answer.md"), String(markdown).trim() + "\n");
   writeJson(f, { ...readJson(f), status: "answered", answered: new Date().toISOString() });
+  const l = lock(home); // answering is a sign of life: keep the page's "listening" state
+  if (l && !l.waiting) writeJson(lockFile(home), { ...l, beat: Date.now() });
   return read(home, slug, id);
 }
 
@@ -85,18 +87,22 @@ export function acquireListener(home) {
 }
 
 /** Wait for the oldest pending question in any course, claim it ("working"), return it with its course; null on timeout. */
-export async function next(home, { timeoutMs = 540_000, pollMs = 500 } = {}) {
+export async function next(home, { timeoutMs = 500_000, pollMs = 500 } = {}) {
+  const takeover = !listenerAlive(home); // the previous session is gone: its claimed questions go back in the queue
   const release = acquireListener(home);
   const end = Date.now() + timeoutMs;
   try {
     for (;;) {
-      const pending = listCourses(home).flatMap((c) => listQuestions(home, c.slug).filter((q) => q.status === "pending").map((q) => ({ ...q, course: c.slug })));
+      const now = Date.now();
+      const open = (q) => q.status === "pending" || (q.status === "working" && (takeover || !(now - (q.claimed ?? 0) < CLAIM_STALE_MS)));
+      const pending = listCourses(home).flatMap((c) => listQuestions(home, c.slug).filter(open).map((q) => ({ ...q, course: c.slug })));
       pending.sort((a, b) => a.asked.localeCompare(b.asked) || a.id.localeCompare(b.id));
       const q = pending[0];
       if (q) {
         const f = join(qdir(home, q.course), q.id, "question.json");
-        writeJson(f, { ...readJson(f), status: "working" });
-        return { ...q, status: "working" };
+        const claimed = Date.now();
+        writeJson(f, { ...readJson(f), status: "working", claimed });
+        return { ...q, status: "working", claimed };
       }
       if (Date.now() >= end) return null;
       await new Promise((r) => setTimeout(r, Math.min(pollMs, Math.max(1, end - Date.now()))));

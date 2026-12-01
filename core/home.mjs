@@ -19,11 +19,12 @@ export function homeDir() {
   return dir;
 }
 
+/** A folder name from a title; titles with no Latin letters or digits (e.g. Georgian, Cyrillic) become "course". */
 export function slugify(title) {
-  const s = String(title ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  if (!String(title ?? "").trim()) throw new Error("Give the course a title");
+  const s = String(title).normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
-  if (!s) throw new Error("Give the course a title");
-  return s;
+  return s || "course";
 }
 
 /** A slug that is a plain folder name inside home (no dots, slashes). */
@@ -44,10 +45,11 @@ function countOpen(cdir) {
 function summary(home, slug) {
   const cdir = join(home, slug);
   let c;
-  try { c = readJson(join(cdir, "course.json")); } catch {
+  try { c = readJson(join(cdir, "course.json")); } catch { c = null; }
+  if (!c || typeof c !== "object" || Array.isArray(c)) {
     return { slug, title: slug, description: "This course's course.json could not be read.", kind: "generated", lessons: [], openQuestions: 0, broken: true };
   }
-  const lessons = (Array.isArray(c.lessons) ? c.lessons : []).map((l) => ({ id: String(l.id), title: String(l.title ?? l.id), status: lessonStatus(join(cdir, "lessons", String(l.id))) }));
+  const lessons = (Array.isArray(c.lessons) ? c.lessons : []).filter((l) => l && typeof l === "object" && l.id != null).map((l) => ({ id: String(l.id), title: String(l.title ?? l.id), status: lessonStatus(join(cdir, "lessons", String(l.id))) }));
   return { slug, title: String(c.title ?? slug), description: String(c.description ?? ""), kind: c.kind === "youtube" ? "youtube" : "generated", lessons, openQuestions: countOpen(cdir) };
 }
 

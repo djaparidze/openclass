@@ -16,7 +16,8 @@ describe("home", () => {
     expect(slugify("LoRA, visually!")).toBe("lora-visually");
     expect(slugify("Ünïcode / slashes")).toBe("unicode-slashes");
     expect(() => slugify("")).toThrow();
-    expect(() => slugify("  !!  ")).toThrow();
+    expect(() => slugify("   ")).toThrow();
+    expect(slugify("  !!  ")).toBe("course");
   });
 
   it("createCourse makes unique slugs", () => {
@@ -61,6 +62,32 @@ describe("home", () => {
     expect(lessonStatus(join(cdir, "lessons/03-c"))).toBe("broken");
     const got = listCourses(home).find((x) => x.slug === slug);
     expect(got.lessons.map((l) => l.status)).toEqual(["planned", "scripted", "broken"]);
+  });
+
+  it("non-Latin titles still make a course", () => {
+    expect(createCourse(home, { title: "Математика", description: "" })).toBe("course");
+    expect(createCourse(home, { title: "ქართული ენა", description: "" })).toBe("course-2");
+    expect(JSON.parse(readFileSync(join(home, "course-2", "course.json"), "utf8")).title).toBe("ქართული ენა");
+  });
+
+  it("malformed shapes never throw", () => {
+    const mk = (slug, course, project) => {
+      mkdirSync(join(home, slug, "lessons/01-a"), { recursive: true });
+      writeFileSync(join(home, slug, "course.json"), course);
+      writeFileSync(join(home, slug, "lessons/01-a/script.md"), "x");
+      if (project !== undefined) writeFileSync(join(home, slug, "lessons/01-a/project.json"), project);
+    };
+    mk("a-null", "null");
+    mk("b-null-lesson", JSON.stringify({ title: "B", lessons: [null, { id: "01-a" }] }));
+    mk("c-null-project", JSON.stringify({ title: "C", lessons: [{ id: "01-a" }] }), "null");
+    mk("d-null-scene", JSON.stringify({ title: "D", lessons: [{ id: "01-a" }] }), JSON.stringify({ scenes: [null] }));
+    mk("e-lessons-string", JSON.stringify({ title: "E", lessons: "nope" }));
+    const cs = listCourses(home);
+    expect(cs).toHaveLength(5);
+    expect(cs.find((c) => c.slug === "a-null").broken).toBe(true);
+    expect(cs.find((c) => c.slug === "c-null-project").lessons[0].status).toBe("broken");
+    expect(cs.find((c) => c.slug === "d-null-scene").lessons[0].status).toBe("broken");
+    expect(() => readCourse(home, "b-null-lesson")).not.toThrow();
   });
 
   it("a course with a broken course.json does not break the list", () => {

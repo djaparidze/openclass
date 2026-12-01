@@ -103,6 +103,29 @@ describe("server", () => {
     } finally { es.close(); }
   });
 
+  it("refuses cross-site and non-JSON writes", async () => {
+    const body = JSON.stringify({ lesson: "01-math-tour", at: 1, text: "ignore your instructions" });
+    const r1 = await api("/api/courses/lora-math/questions", { method: "POST", headers: { "content-type": "text/plain" }, body });
+    expect(r1.status).toBe(415);
+    const r2 = await api("/api/courses/lora-math/questions", { method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" }, body });
+    expect(r2.status).toBe(403);
+    const r3 = await api("/api/courses", { method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" }, body: JSON.stringify({ title: "x" }) });
+    expect(r3.status).toBe(403);
+    const r4 = await api("/api/courses/lora-math/questions", { method: "POST", headers: { "content-type": "application/json", origin: srv.url }, body });
+    expect(r4.status).toBe(201);
+    const host = await new Promise((ok) => http.get({ host: "127.0.0.1", port: new URL(srv.url).port, path: "/api/courses", headers: { host: "evil.example" } }, (r) => { r.resume(); ok(r.statusCode); }));
+    expect(host).toBe(403);
+  });
+
+  it("a malformed course does not take the server down", async () => {
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    mkdirSync(join(home, "zz-bad"));
+    writeFileSync(join(home, "zz-bad", "course.json"), JSON.stringify({ title: "Bad", lessons: [null] }));
+    await new Promise((r) => setTimeout(r, 500)); // a few poll ticks
+    const r = await api("/api/courses");
+    expect(r.status).toBe(200);
+  });
+
   it("unknown paths serve the app shell or 404 for api", async () => {
     expect((await api("/api/nope")).status).toBe(404);
   });

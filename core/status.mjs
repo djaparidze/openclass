@@ -10,8 +10,10 @@ export function lessonStatus(dir) {
   } catch (e) {
     return existsSync(join(dir, "project.json")) ? "broken" : "scripted";
   }
+  if (!project || typeof project !== "object") return "broken";
   const scenes = Array.isArray(project.scenes) ? project.scenes : [];
   if (!scenes.length) return "scripted";
+  if (scenes.some((s) => !s || typeof s !== "object" || s.id == null)) return "broken";
   let all = true;
   for (const s of scenes) {
     const f = join(dir, "scenes", String(s.id), "lottie.json");

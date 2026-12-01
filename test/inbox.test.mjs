@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -72,6 +72,33 @@ describe("inbox", () => {
   it("idle between calls still counts as listening", async () => {
     await next(home, { timeoutMs: 50, pollMs: 10 });
     expect(listenerAlive(home)).toBe(true);
+  });
+
+  it("a claimed question comes back when its listener is gone", async () => {
+    const q = ask("lost?");
+    expect((await next(home, { timeoutMs: 500 })).id).toBe(q.id);
+    // the session dies: its lock goes stale
+    writeFileSync(join(home, ".listener.json"), JSON.stringify({ pid: 999999, beat: Date.now() - 3600_000, waiting: false }));
+    expect((await next(home, { timeoutMs: 500 }))?.id).toBe(q.id);
+  });
+
+  it("a claimed question comes back after 10 minutes", async () => {
+    const q = ask("slow?");
+    await next(home, { timeoutMs: 500 });
+    const f = join(home, "lora-math/questions", q.id, "question.json");
+    const j = JSON.parse(readFileSync(f, "utf8"));
+    writeFileSync(f, JSON.stringify({ ...j, claimed: Date.now() - 11 * 60_000 }));
+    expect((await next(home, { timeoutMs: 500 }))?.id).toBe(q.id);
+  });
+
+  it("an idle listener goes quiet after 3 minutes; answering keeps it alive", async () => {
+    const q = ask("x?");
+    await next(home, { timeoutMs: 200 });
+    writeFileSync(join(home, ".listener.json"), JSON.stringify({ pid: process.pid, beat: Date.now() - 4 * 60_000, waiting: false }));
+    expect(listenerAlive(home)).toBe(false);
+    writeFileSync(join(home, ".listener.json"), JSON.stringify({ pid: process.pid, beat: Date.now() - 2.5 * 60_000, waiting: false }));
+    answer(home, "lora-math", q.id, "y");
+    expect(JSON.parse(readFileSync(join(home, ".listener.json"), "utf8")).beat).toBeGreaterThan(Date.now() - 5000);
   });
 
   it("bad input", () => {
