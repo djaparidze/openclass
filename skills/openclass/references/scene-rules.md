@@ -34,6 +34,9 @@ write(doc({ name: "why-low-rank", frames: FRAMES, size: [1920, 1080], bg: K.pape
   (x 120–1800, y 80–1000).
 - Colours mean something and keep their meaning for the whole course (see `K` in math-lib.md).
 - No milliseconds or frame numbers on screen.
+- Nothing extra: every line, border, frame and divider must carry meaning. No divider lines above content, no double
+  borders (show "active" one way), no empty or cut-off placeholder cards.
+- Red only for errors, costs and warnings, never for normal content or highlights.
 
 ## Review loop
 
@@ -46,7 +49,8 @@ openclass still <course> <lesson> <scene> 40,95,150,240 --sheet
 
 Give those stills, the narration line of each step and the teaching principles to a reviewer with no stake
 in the build (a fresh subagent, if your harness has them). Apply what is right, re-render the same steps,
-compare. Repeat until the reviewer has nothing important left.
+compare. Repeat until the reviewer has nothing important left. The reviewer's job includes **removing extra
+elements** (anything not needed is extra) and flagging red used for normal content.
 
 ## Thumbnail
 
