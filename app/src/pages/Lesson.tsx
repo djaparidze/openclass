@@ -100,7 +100,7 @@ export function LessonPage() {
                     data-state={state}
                     title={script[s.id]}
                     onClick={() => { player.current?.seek(s.start); setTime(s.start) }}
-                    className={cn("flex cursor-pointer items-center gap-2 rounded-lg bg-chip px-3 py-1.5 text-sm transition-colors hover:bg-chip-strong", state === "current" && "bg-chip-strong ring-1 ring-warning")}
+                    className={cn("flex cursor-pointer items-center gap-2 rounded-lg bg-card px-3 py-1.5 text-sm ring-1 ring-foreground/10 transition-colors hover:bg-chip", state === "current" && "bg-warning/15 ring-warning/60 hover:bg-warning/20")}
                   >
                     <CircleCheckIcon aria-hidden className={cn("size-4 shrink-0", state === "watched" ? "text-success" : state === "current" ? "text-warning" : "text-muted-foreground")} />
                     <span className="font-semibold text-foreground tabular-nums">{clock(s.start)}</span>
