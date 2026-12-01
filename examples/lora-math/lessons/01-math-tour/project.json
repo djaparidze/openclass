@@ -1,0 +1,44 @@
+{
+  "title": "A tour of the math",
+  "fps": 30,
+  "size": [
+    1920,
+    1080
+  ],
+  "audio": null,
+  "duration": 70,
+  "fonts": [
+    "Geist.ttf",
+    "Geist-SemiBold.ttf",
+    "Geist-ExtraBold.ttf",
+    "DMSerifDisplay-Regular.ttf",
+    "Caveat-Bold.ttf"
+  ],
+  "scenes": [
+    {
+      "id": "formula",
+      "start": 0,
+      "end": 13
+    },
+    {
+      "id": "spectrum",
+      "start": 13,
+      "end": 27
+    },
+    {
+      "id": "grid",
+      "start": 27,
+      "end": 42
+    },
+    {
+      "id": "landscape",
+      "start": 42,
+      "end": 57
+    },
+    {
+      "id": "outer",
+      "start": 57,
+      "end": 70
+    }
+  ]
+}

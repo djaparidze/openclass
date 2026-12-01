@@ -1,0 +1,7 @@
+{
+  "title": "LoRA, visually",
+  "description": "A silent tour of the math behind LoRA: low-rank updates as formulas, singular values, a moving grid, a loss landscape and an outer product. Built with the OpenClass math library.",
+  "kind": "generated",
+  "created": "2026-12-01",
+  "lessons": [{ "id": "01-math-tour", "title": "A tour of the math" }]
+}

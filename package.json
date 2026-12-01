@@ -1,0 +1,32 @@
+{
+  "name": "openclass",
+  "version": "0.1.0",
+  "description": "Courses with an AI teacher inside, on your own machine: Lottie lessons written by your agent, and questions answered while you watch.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "openclass": "bin/openclass.mjs" },
+  "exports": {
+    "./kit": "./engine/lottie-kit.mjs",
+    "./math": "./engine/math.mjs",
+    "./package.json": "./package.json"
+  },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "vitest run",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "canvaskit-wasm": "^0.41.1",
+    "d3-array": "^3.2.5",
+    "d3-contour": "^4.0.3",
+    "d3-scale": "^4.0.3",
+    "d3-scale-chromatic": "^3.1.1",
+    "d3-shape": "^3.2.1",
+    "mathjax-full": "^3.2.1",
+    "ml-matrix": "^6.15.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "vitest": "^3.2.4"
+  }
+}

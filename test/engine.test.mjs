@@ -1,0 +1,36 @@
+import { describe, it, expect } from "vitest";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildLesson } from "../engine/build.mjs";
+
+const fresh = () => {
+  const tmp = mkdtempSync(join(tmpdir(), "oc-eng-"));
+  cpSync("examples/lora-math", tmp, { recursive: true });
+  return join(tmp, "lessons/01-math-tour");
+};
+
+describe("engine", () => {
+  it("builds the example lesson", async () => {
+    const dir = fresh();
+    const r = await buildLesson(dir);
+    expect(r.failed).toEqual([]);
+    expect(r.built).toEqual(["formula", "spectrum", "grid", "landscape", "outer"]);
+    const p = JSON.parse(readFileSync(join(dir, "project.json"), "utf8"));
+    expect(p.duration).toBe(70);
+    expect(p.scenes.find((s) => s.id === "outer")).toMatchObject({ start: 57, end: 70 });
+  }, 120_000);
+
+  it("scene build error is reported, not thrown", async () => {
+    const dir = fresh();
+    const p = JSON.parse(readFileSync(join(dir, "project.json"), "utf8"));
+    p.scenes.push({ id: "bad", start: 0, end: 1 });
+    writeFileSync(join(dir, "project.json"), JSON.stringify(p));
+    mkdirSync(join(dir, "scenes/bad"));
+    writeFileSync(join(dir, "scenes/bad/build.mjs"), 'throw new Error("kaboom in scene");\n');
+    const r = await buildLesson(dir, { scene: "bad" });
+    expect(r.built).toEqual([]);
+    expect(r.failed[0].id).toBe("bad");
+    expect(r.failed[0].error).toContain("kaboom in scene");
+  }, 60_000);
+});
