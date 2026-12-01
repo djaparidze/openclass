@@ -90,7 +90,7 @@ export function LessonPage() {
             />
           )}
           {project && (
-            <nav aria-label="Chapters" className="grid gap-1 sm:grid-flow-col sm:grid-cols-2" style={{ gridTemplateRows: `repeat(${Math.ceil(project.scenes.length / 2)}, auto)` }}>
+            <nav aria-label="Chapters" className="flex flex-wrap gap-2">
               {project.scenes.map((s) => {
                 const state = s.id === current ? "current" : watched.has(s.id) ? "watched" : "todo"
                 return (
@@ -100,11 +100,11 @@ export function LessonPage() {
                     data-state={state}
                     title={script[s.id]}
                     onClick={() => { player.current?.seek(s.start); setTime(s.start) }}
-                    className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted", state === "current" && "bg-secondary")}
+                    className={cn("flex items-center gap-2 rounded-full px-3 py-1.5 text-sm transition-colors hover:bg-muted", state === "current" && "bg-secondary")}
                   >
-                    <CircleCheckIcon aria-hidden className={cn("size-5 shrink-0", state === "watched" ? "text-success" : state === "current" ? "text-warning" : "text-muted-foreground/40")} />
-                    <span className="w-11 shrink-0 font-medium tabular-nums">{clock(s.start)}</span>
-                    <span className="truncate">{s.title || titleCase(s.id)}</span>
+                    <CircleCheckIcon aria-hidden className={cn("size-4 shrink-0", state === "watched" ? "text-success" : state === "current" ? "text-warning" : "text-muted-foreground")} />
+                    <span className="font-semibold text-foreground tabular-nums">{clock(s.start)}</span>
+                    <span>{s.title || titleCase(s.id)}</span>
                   </button>
                 )
               })}
