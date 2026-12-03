@@ -96,7 +96,7 @@ npm run dev       # server on 3360 + Vite with hot reload
 - The Lottie kit started as Ribbler Studio's scene kit.
 - Rendering: [CanvasKit / Skottie](https://skia.org/docs/user/modules/canvaskit/) (BSD-3).
 - Math: [MathJax](https://www.mathjax.org/) (Apache-2.0), [d3](https://d3js.org/) (ISC), [ml-matrix](https://github.com/mljs/matrix) (MIT).
-- Fonts (SIL OFL 1.1): Geist, DM Serif Display, Caveat — licences in `fonts/`.
+- Fonts (SIL OFL 1.1): Geist, DM Serif Display, Caveat, JetBrains Mono NL — licences in `fonts/`.
 - UI: [shadcn/ui](https://ui.shadcn.com/) (MIT).
 
 ## Licence

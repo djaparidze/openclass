@@ -54,7 +54,7 @@ lesson shows as *Scripted*.
 
 ```json
 { "title": "…", "fps": 30, "size": [1920, 1080], "audio": null, "duration": 0,
-  "fonts": ["Geist.ttf", "Geist-SemiBold.ttf", "Geist-ExtraBold.ttf", "DMSerifDisplay-Regular.ttf", "Caveat-Bold.ttf", "GeistMono-Regular.ttf"],
+  "fonts": ["Geist.ttf", "Geist-SemiBold.ttf", "Geist-ExtraBold.ttf", "DMSerifDisplay-Regular.ttf", "Caveat-Bold.ttf", "JetBrainsMonoNL-Regular.ttf"],
   "scenes": [{ "id": "intro", "start": 0, "end": 0 }] }
 ```
 
