@@ -65,8 +65,10 @@ const FONTS = [
   { fName: "DMSerifDisplay-Regular", fFamily: "DM Serif Display", fStyle: "Regular", ascent: 75, weight: "serif", file: "DMSerifDisplay-Regular.ttf" },
   // Handwriting (founder 2026-10-16, 0041): weight "hand" in text()/measure(); pair it with a trim-path write-on. Caveat Bold (OFL).
   { fName: "Caveat-Bold", fFamily: "Caveat", fStyle: "Bold", ascent: 75, weight: "hand", file: "Caveat-Bold.ttf" },
+  // Code (2026-12-03): weight "mono" in text()/measure(). Geist Mono Regular (OFL). List "GeistMono-Regular.ttf" in project.json fonts.
+  { fName: "GeistMono-Regular", fFamily: "Geist Mono", fStyle: "Regular", ascent: 75, weight: "mono", file: "GeistMono-Regular.ttf" },
 ];
-const fontFor = (weight = 400) => (weight === "serif" || weight === "hand") ? FONTS.find((f) => f.weight === weight)
+const fontFor = (weight = 400) => (weight === "serif" || weight === "hand" || weight === "mono") ? FONTS.find((f) => f.weight === weight)
   : FONTS.filter((f) => typeof f.weight === "number").reduce((a, b) => (Math.abs(b.weight - weight) < Math.abs(a.weight - weight) ? b : a));
 /** Geist cap height as a fraction of the font size (used to centre text optically). */
 export const CAP = 0.72;

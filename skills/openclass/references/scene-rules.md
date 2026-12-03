@@ -19,7 +19,7 @@ write(doc({ name: "why-low-rank", frames: FRAMES, size: [1920, 1080], bg: K.pape
 - Canvas 1920×1080, 30 fps. Coordinates are absolute pixels; frames are local to the scene.
 - Layers are given **back to front** (paint order). Every layer needs a unique `name`.
 - `text({name, str, at, size, weight, color, align})` — weights 400 / 600 / 800, `"serif"` (DM Serif Display, big
-  numerals) and `"hand"` (Caveat, handwritten notes). `measure(str, style)` gives the width.
+  numerals), `"hand"` (Caveat, handwritten notes) and `"mono"` (Geist Mono, code; list `GeistMono-Regular.ttf` in project.json). `measure(str, style)` gives the width.
 - Shapes: `shapeLayer({name, at, shapes, motion})` with `styled([...paths], fill(c), stroke(c, w))`,
   `rect`, `ellipse`, `path(points)`, `svgPath(d)`.
 - Motion is a list of effects (`enter(at)`, `exit(at)`, `pop(at)`, `move(at, {dx, dy})`, `float()`, custom
