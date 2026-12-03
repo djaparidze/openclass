@@ -2,7 +2,7 @@
   "name": "openclass",
   "version": "0.1.0",
   "description": "Courses with an AI teacher inside, on your own machine: Lottie lessons written by your agent, and questions answered while you watch.",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "bin": {
     "openclass": "bin/openclass.mjs"

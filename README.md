@@ -101,4 +101,8 @@ npm run dev       # server on 3360 + Vite with hot reload
 
 ## Licence
 
-MIT
+[PolyForm Noncommercial 1.0.0](LICENSE): free to use, study, change and share for any noncommercial
+purpose (personal learning, research, teaching, charities, schools, public bodies). Commercial use needs a separate
+licence: ask the author.
+
+Third-party parts keep their own licences (listed above).
