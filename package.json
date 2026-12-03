@@ -19,7 +19,8 @@
     "test": "vitest run",
     "e2e": "npm run build && playwright test",
     "build": "npm --prefix app run build",
-    "dev": "node bin/openclass.mjs serve & npm --prefix app run dev"
+    "dev": "node bin/openclass.mjs serve & npm --prefix app run dev",
+    "prepare": "node scripts/prepare.mjs"
   },
   "dependencies": {
     "canvaskit-wasm": "^0.41.1",
