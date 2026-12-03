@@ -1,0 +1,8 @@
+node_modules/
+.superpowers/
+.stills/
+*.log
+.DS_Store
+test-results/
+playwright-report/
+.claude/
