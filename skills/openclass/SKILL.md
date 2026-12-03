@@ -18,7 +18,7 @@ Courses are folders in `~/OpenClass/<course>/`. If `openclass` is not on the PAT
 | `/openclass` | Start the app and answer questions (see "Answering questions"). |
 | `/openclass new [topic]` | Make a course: ask for a title and what they want to learn, then follow [course-workflow.md](references/course-workflow.md). Plan first, wait for approval, then build one lesson at a time. |
 
-## The openclass command
+## The CLI
 
 - `openclass serve --open` — the app at http://localhost:3360
 - `openclass new --title "…" --description "…"` — a new course folder
