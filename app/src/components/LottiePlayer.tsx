@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react"
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import CanvasKitInit, { type CanvasKit, type Surface } from "canvaskit-wasm/full"
 import { PauseIcon, PlayIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -23,6 +23,12 @@ type Props = {
   onTime?: (t: number) => void
   onPause?: (t: number) => void
   onMarker?: (id: string) => void
+  /** Playback ran to the end (fired once per run; seeking to the end does not count). Replaces onPause at the end. */
+  onEnded?: () => void
+  /** Try to start playing as soon as the lesson has loaded (autoplay from the previous lesson). */
+  autoPlay?: boolean
+  /** Shown over the whole video (quiz, up next); while it is set the Space key does not play/pause. */
+  overlay?: ReactNode
   /** Spots and boxes marked on the paused frame; editable when onMarksChange is given. */
   marks?: Mark[]
   onMarksChange?: (marks: Mark[]) => void
@@ -33,7 +39,7 @@ type Props = {
 }
 
 /** Live Lottie playback: one CanvasKit surface, every frame draws the scene at the clock's time. */
-export function LottiePlayer({ base, project, markers = [], initialTime = 0, onTime, onPause, onMarker, marks = [], onMarksChange, poster, ref, className }: Props) {
+export function LottiePlayer({ base, project, markers = [], initialTime = 0, onTime, onPause, onMarker, onEnded, autoPlay, overlay, marks = [], onMarksChange, poster, ref, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const clockRef = useRef<AudioClock | null>(null)
   const dirty = useRef(true)
@@ -52,8 +58,12 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
     idleTimer.current = window.setTimeout(() => setActive(false), 2500)
   }, [])
   useEffect(() => () => window.clearTimeout(idleTimer.current), [])
-  const cb = useRef({ onTime, onPause })
-  cb.current = { onTime, onPause }
+  const cb = useRef({ onTime, onPause, onEnded })
+  useLayoutEffect(() => { cb.current = { onTime, onPause, onEnded } })
+  const locked = useRef(false)
+  useLayoutEffect(() => { locked.current = overlay != null && overlay !== false })
+  /** Set when playback reached the end; cleared by play(), so each run to the end fires onEnded once. */
+  const ended = useRef(false)
 
   const seek = useCallback((t: number) => {
     const c = clockRef.current
@@ -70,16 +80,18 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
     cb.current.onPause?.(c.now())
   }, [])
   const marksRef = useRef({ marks, onMarksChange })
-  marksRef.current = { marks, onMarksChange }
+  useLayoutEffect(() => { marksRef.current = { marks, onMarksChange } })
   const play = useCallback(() => {
     const c = clockRef.current
     if (!c || c.playing) return
     if (marksRef.current.marks.length) marksRef.current.onMarksChange?.([])
+    ended.current = false
     void c.play()
     setPlaying(true)
   }, [])
   useImperativeHandle(ref, () => ({ seek, pause, play, time: () => clockRef.current?.now() ?? 0 }), [seek, pause, play])
 
+  const autoPlayRef = useRef(autoPlay)
   useEffect(() => {
     let cancelled = false, raf = 0
     let surface: Surface | null = null
@@ -87,6 +99,18 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
     const clk = new AudioClock(project.duration)
     clockRef.current = clk
     clk.seek(initialTime)
+    const finish = () => {
+      if (cancelled || ended.current) return
+      ended.current = true
+      clk.pause(); clk.seek(project.duration)
+      dirty.current = true
+      setPlaying(false)
+      const t = clk.now()
+      setTime(t)
+      if (cb.current.onEnded) { cb.current.onTime?.(t); cb.current.onEnded() }
+      else cb.current.onPause?.(t)
+    }
+    clk.onEnded = finish // the voice track ran out (can beat the frame loop to the end)
     ;(async () => {
       try {
         const ck = await canvasKit()
@@ -99,17 +123,22 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
         surface = ck.MakeWebGLCanvasSurface(el) ?? ck.MakeSWCanvasSurface(el)
         if (!surface) throw new Error("This browser could not start the player (no WebGL).")
         setLoading(false)
+        if (autoPlayRef.current) {
+          // The browser may hold the AudioContext back (no user gesture yet): then fall back to the Play button.
+          play()
+          window.setTimeout(() => {
+            if (cancelled || clk.playing || clockRef.current !== clk) return
+            clk.pause()
+            setPlaying(false)
+          }, 1500)
+        }
         const paper = ck.Color(244, 243, 239, 1)
         const [W, H] = project.size
         let last = -1, lastShown = -1, lastError: string | null | undefined
         const loop = () => {
           if (cancelled) return
           let t = clk.now()
-          if (clk.playing && t >= project.duration - 1e-3) {
-            clk.pause(); clk.seek(project.duration); t = project.duration
-            setPlaying(false)
-            cb.current.onPause?.(t)
-          }
+          if (clk.playing && t >= project.duration - 1e-3) { finish(); t = clk.now() }
           if (t !== last || dirty.current) {
             const s = sceneAt(scenes, Math.min(t, project.duration - 1e-3))
             const c = surface!.getCanvas()
@@ -151,7 +180,7 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
-      if (e.code !== "Space" || tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement)?.isContentEditable) return
+      if (e.code !== "Space" || locked.current || tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement)?.isContentEditable) return
       e.preventDefault()
       if (clockRef.current?.playing) pause()
       else play()
@@ -232,6 +261,7 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
             {chapter && <span className="truncate text-sm text-white/80">· {chapter}</span>}
           </div>
         </div>
+        {overlay}
       </div>
     </div>
   )

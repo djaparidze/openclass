@@ -29,7 +29,16 @@ export const getProject = (slug: string, lesson: string) =>
     if (!Number.isFinite(p.duration) || p.duration <= 0) throw new Error("This lesson's project.json has no length yet. Ask your agent to run openclass build.")
     return { ...p, size: p.size ?? [1920, 1080], fonts: p.fonts ?? [] }
   })
-export const getQuestions = (slug: string, lesson: string) => fetch(`/api/courses/${slug}/questions?lesson=${encodeURIComponent(lesson)}`).then((r) => json<Question[]>(r))
+export type QuizQuestion = { q: string; choices: string[]; answer: number; why: string }
+export type Quiz = { questions: QuizQuestion[] }
+/** The lesson's quiz, or null when it has none (or its quiz.json is broken: `openclass check` reports that). */
+export const getQuiz = (slug: string, lesson: string): Promise<Quiz | null> =>
+  fetch(`/api/courses/${slug}/lessons/${lesson}/quiz`).then(async (r) => {
+    if (!r.ok) return null
+    const q = (await r.json().catch(() => null)) as Quiz | null
+    return q && Array.isArray(q.questions) && q.questions.length ? q : null
+  }, () => null)
+export const getQuestions =(slug: string, lesson: string) => fetch(`/api/courses/${slug}/questions?lesson=${encodeURIComponent(lesson)}`).then((r) => json<Question[]>(r))
 export const ask = (slug: string, b: { lesson: string; at: number; text: string; marks?: Mark[] }) => post(`/api/courses/${slug}/questions`, b).then((r) => json<Question>(r))
 export const getListener = () => fetch("/api/listener").then((r) => json<{ alive: boolean }>(r))
 

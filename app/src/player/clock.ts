@@ -53,10 +53,26 @@ export class AudioClock {
     return this.startedAt + (t - this.offset);
   }
 
-  async play() {
-    if (this.playing) return;
+  private starting: Promise<void> | null = null;
+
+  /** Start playback. A second call while the first waits for the browser (autoplay policy) only retries resume(). */
+  play(): Promise<void> {
+    if (this.playing) return Promise.resolve();
+    if (this.starting) {
+      void this.ctx.resume(); // inside a user gesture this is what unblocks the pending start
+      return this.starting;
+    }
+    const p: Promise<void> = this.start().finally(() => { if (this.starting === p) this.starting = null; });
+    this.starting = p;
+    return p;
+  }
+
+  private startToken = 0;
+  private async start() {
+    const token = ++this.startToken;
     if (this.offset >= this.duration - 0.01) this.offset = 0;
     await this.ctx.resume();
+    if (this.playing || token !== this.startToken) return; // paused while the browser held the start back
     if (this.buffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.buffer;
@@ -76,6 +92,8 @@ export class AudioClock {
   }
 
   pause() {
+    this.startToken++; // a start still waiting on resume() must not begin after this
+    this.starting = null;
     if (!this.playing) return;
     this.offset = this.now();
     this.playing = false;
