@@ -11,7 +11,7 @@ const HELP = `OpenClass: courses with an AI teacher inside, on your own machine.
   openclass answer <course> <qid> [--file F]   save the answer (markdown from --file or stdin)
   openclass new --title T [--description D]    create a course, print its slug and folder
   openclass build <course> <lesson> [scene]    run the scenes' build.mjs and lay out project.json
-  openclass check <course> <lesson> [scene]    validate scenes against the player (exit 1 on problems)
+  openclass check <course> <lesson> [scene]    validate scenes and quiz.json (exit 1 on problems)
   openclass still <course> <lesson> <scene> [frames,…] [--sheet]   render PNG stills of a scene
   openclass thumb <course> <lesson> <scene> <frame>   save that frame as the lesson's thumbnail.png
   openclass list                               list courses and lesson status

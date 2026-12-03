@@ -70,6 +70,32 @@ openclass still <course> <lesson> <scene> 0,90,180 --sheet
 Look at the stills (the review loop in scene-rules.md), fix, rebuild. When every scene builds the lesson
 shows as *Ready* and plays at `http://localhost:3360/c/<course>/<lesson>`.
 
+## 5. Quiz
+
+Each lesson gets `lessons/<id>/quiz.json`: **3–6 multiple-choice questions** that test the lesson's one idea
+(start from the plan's *Check yourself* questions). The player shows them over the video when the lesson ends
+("Check yourself · 1 of N"); the learner can retry a wrong choice or skip the whole set.
+
+```json
+{ "questions": [
+  { "q": "A rank-1 update moves the plane along how many directions?",
+    "choices": ["None", "One", "As many as the matrix has columns"],
+    "answer": 1,
+    "why": "One column times one row: every point moves along the same line." }
+] }
+```
+
+- `answer` is the index of the right choice (0 = first). 2–5 choices per question, 1–8 questions in all
+  (aim for 3–6).
+- Wrong choices are **plausible**: the mistakes a learner would really make (a swapped dimension, the
+  everyday meaning of a term, the step before the right one). No jokes, no "all of the above".
+- Ask about the idea, not trivia from the narration; one question = one thing to understand.
+- `why` is one line shown after the right answer: the reason, not a repeat of the choice.
+- Vary the position of the right answer.
+
+`openclass check <course> <lesson>` validates `quiz.json` with the scenes (a missing quiz is fine; a broken
+one is a problem). A lesson without `quiz.json` simply has no quiz.
+
 ## Teaching principles (they override "looks cool")
 
 1. **One idea per lesson.** State it in the plan, end the lesson on it.
@@ -83,5 +109,5 @@ shows as *Ready* and plays at `http://localhost:3360/c/<course>/<lesson>`.
 9. **One worked example, all the way through**, with real, computed numbers.
 10. **Build up, never dump.** A diagram grows one part per beat; before/after states morph instead of cut.
 11. **Be correct.** Every claim traces to `sources.md`. Mark illustrative numbers as such.
-12. **End with retrieval**: 2–4 "check yourself" questions, then the one-line takeaway.
+12. **End with retrieval**: the one-line takeaway, then the quiz (`quiz.json`) asks the "check yourself" questions.
 13. **Never a blank screen.** Each chapter opens on its title; the first picture arrives with the first words.

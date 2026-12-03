@@ -7,6 +7,7 @@ import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCourse, listCourses, readCourse, validSlug } from "../core/home.mjs";
 import { addQuestion, listenerAlive, listQuestions } from "../core/inbox.mjs";
+import { readQuiz } from "../core/quiz.mjs";
 
 const PKG = fileURLToPath(new URL("..", import.meta.url));
 const CANVASKIT = dirname(createRequire(import.meta.url).resolve("canvaskit-wasm/full"));
@@ -91,6 +92,14 @@ export async function startServer({ home, port = 3360, appDir = join(PKG, "app",
         readCourse(home, k[1]);
         const f = under(join(home, k[1], "lessons"), `${k[2]}/project.json`);
         return f ? sendFile(req, res, f) : json(404, { error: "lesson has no project.json yet" });
+      }
+      if ((k = m(/^\/api\/courses\/([^/]+)\/lessons\/([^/]+)\/quiz$/))) {
+        readCourse(home, k[1]);
+        // 200 = a valid quiz, 404 = none, 422 = quiz.json is broken (the player then shows no quiz)
+        const f = under(join(home, k[1], "lessons"), `${k[2]}/quiz.json`);
+        if (!f) return json(404, { error: "lesson has no quiz" });
+        const { quiz, problems } = readQuiz(dirname(f));
+        return quiz ? json(200, quiz) : json(422, { error: "quiz.json is not valid (run openclass check)", problems });
       }
       if ((k = m(/^\/api\/courses\/([^/]+)\/questions$/))) {
         readCourse(home, k[1]);

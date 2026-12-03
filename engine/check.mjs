@@ -1,6 +1,8 @@
 // Validate a lesson's scenes against the player contract: lottie.json exists and parses, Skottie builds it,
 // fr/ip/op/w/h match project.json and the scene's slot, fonts are bundled ones, layers are named and unique.
+// The whole lesson (no scene given) also checks quiz.json when there is one.
 import { canvasKit, loadLesson, loadScene } from "./lib.mjs";
+import { readQuiz } from "../core/quiz.mjs";
 
 /** @returns {Promise<{ok: boolean, problems: string[]}>} problems are "<scene>: <what>" */
 export async function checkLesson(dir, only) {
@@ -32,6 +34,7 @@ export async function checkLesson(dir, only) {
     }
     anim?.delete();
   }
+  if (!only) problems.push(...readQuiz(dir).problems);
   return { ok: problems.length === 0, problems };
 }
 
