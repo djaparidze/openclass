@@ -1,7 +1,7 @@
 {
   "name": "openclass",
   "version": "0.1.0",
-  "description": "Courses with an AI teacher inside, on your own machine: Lottie lessons written by your agent, and questions answered while you watch.",
+  "description": "Animated courses on any topic, made and taught by your own AI agent, on your own machine.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "bin": {
