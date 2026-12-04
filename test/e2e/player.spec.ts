@@ -117,3 +117,42 @@ test("the controls hide after pressing play even if the mouse never moves again"
   await page.getByTestId("video").getByRole("button", { name: "Play" }).click();
   await expect(page.getByTestId("controls")).toHaveCSS("opacity", "0", { timeout: 5000 }); // really invisible, not just flagged
 });
+
+test("speed: the button steps 1× → 1.25× → 1.5× → 2×, time runs twice as fast at 2×, and the speed is remembered", async ({ page }) => {
+  await page.goto("/c/lora-math/01-math-tour?t=2");
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  const speed = page.getByTestId("speed");
+  await expect(speed).toHaveText("1×");
+  for (const s of ["1.25×", "1.5×", "2×"]) { await speed.click(); await expect(speed).toHaveText(s); }
+  await page.getByTestId("video").getByRole("button", { name: "Play" }).click();
+  await expect(page.getByTestId("time")).toHaveText(/^0:0[2-3] \//);
+  await page.waitForTimeout(2500);
+  await page.getByTestId("video").getByRole("button", { name: "Pause" }).click();
+  const s = Number((await page.getByTestId("time").textContent())!.match(/^0:(\d\d)/)![1]);
+  expect(s).toBeGreaterThanOrEqual(6); // 2 s + 2.5 s × 2 ≈ 7 (at 1× it would be ≤ 5)
+  await page.reload();
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  await expect(page.getByTestId("speed")).toHaveText("2×");
+  await page.getByTestId("speed").click();
+  await expect(page.getByTestId("speed")).toHaveText("0.75×"); // wraps round
+});
+
+test("full screen by the button and by f; f typed in the Ask box does not toggle it", async ({ page }) => {
+  await page.goto("/c/lora-math/01-math-tour?t=2");
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  const isFull = () => page.evaluate(() => document.fullscreenElement?.getAttribute("data-testid") ?? null);
+  await page.getByTestId("fullscreen").click();
+  await expect.poll(isFull).toBe("player");
+  await expect(page.getByTestId("player")).toHaveAttribute("data-full", "1");
+  await page.keyboard.press("f");
+  await expect.poll(isFull).toBe(null);
+  await page.locator("body").click({ position: { x: 2, y: 2 } });
+  await page.keyboard.press("f");
+  await expect.poll(isFull).toBe("player");
+  await page.keyboard.press("f");
+  await expect.poll(isFull).toBe(null);
+  await page.getByLabel(/Ask about this moment/).fill("");
+  await page.getByLabel(/Ask about this moment/).press("f");
+  await expect(page.getByLabel(/Ask about this moment/)).toHaveValue("f");
+  expect(await isFull()).toBe(null);
+});

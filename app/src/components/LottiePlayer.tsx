@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import CanvasKitInit, { type CanvasKit, type Surface } from "canvaskit-wasm/full"
-import { PauseIcon, PlayIcon } from "lucide-react"
+import { MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -14,6 +14,13 @@ const canvasKit = () => (ckPromise ??= CanvasKitInit({ locateFile: (f: string) =
 
 export type PlayerHandle = { seek: (t: number) => void; pause: () => void; play: () => void; time: () => number }
 export type Marker = { id: string; at: number; label?: string }
+
+/** Speeds the speed button steps through; the choice is remembered in this browser. */
+export const SPEEDS = [0.75, 1, 1.25, 1.5, 2]
+const SPEED_KEY = "openclass:speed"
+const savedSpeed = () => {
+  try { const v = Number(localStorage.getItem(SPEED_KEY)); return SPEEDS.includes(v) ? v : 1 } catch { return 1 }
+}
 
 type Props = {
   base: string
@@ -41,6 +48,10 @@ type Props = {
 /** Live Lottie playback: one CanvasKit surface, every frame draws the scene at the clock's time. */
 export function LottiePlayer({ base, project, markers = [], initialTime = 0, onTime, onPause, onMarker, onEnded, autoPlay, overlay, marks = [], onMarksChange, poster, ref, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [speed, setSpeed] = useState(savedSpeed)
+  const speedRef = useRef(speed)
+  const [full, setFull] = useState(false)
   const clockRef = useRef<AudioClock | null>(null)
   const dirty = useRef(true)
   const [ready, setReady] = useState(false)
@@ -97,6 +108,7 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
     let surface: Surface | null = null
     let scenes: Scene[] = []
     const clk = new AudioClock(project.duration)
+    clk.rate = speedRef.current
     clockRef.current = clk
     clk.seek(initialTime)
     const finish = () => {
@@ -177,6 +189,36 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
     }
   }, [base, project]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const changeSpeed = useCallback((v: number) => {
+    speedRef.current = v
+    setSpeed(v)
+    clockRef.current?.setRate(v)
+    try { localStorage.setItem(SPEED_KEY, String(v)) } catch { /* private mode: not kept */ }
+  }, [])
+  const nextSpeed = () => changeSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])
+
+  /** Fullscreen holds the whole player box, so the quiz and Up next overlays show inside it. */
+  const toggleFull = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    else void rootRef.current?.requestFullscreen?.().catch(() => {})
+  }, [])
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === rootRef.current)
+    document.addEventListener("fullscreenchange", on)
+    return () => document.removeEventListener("fullscreenchange", on)
+  }, [])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (e.key !== "f" && e.key !== "F") return
+      if (e.metaKey || e.ctrlKey || e.altKey || t?.tagName === "INPUT" || t?.tagName === "TEXTAREA" || t?.isContentEditable) return
+      e.preventDefault()
+      toggleFull()
+    }
+    window.addEventListener("keydown", key)
+    return () => window.removeEventListener("keydown", key)
+  }, [toggleFull])
+
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
@@ -194,13 +236,14 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
   const d = project.duration
   const started = time > 0.05
   return (
-    <div className={cn("flex flex-col", className)} data-ready={ready ? "1" : undefined}>
+    <div ref={rootRef} data-testid="player" data-full={full ? "1" : undefined} className={cn("flex flex-col", full && "items-center justify-center bg-black", className)} data-ready={ready ? "1" : undefined}>
       <div
         data-testid="video"
+        style={full ? { width: "min(100vw, 177.78vh)" } : undefined}
         data-playing={playing ? "1" : undefined}
         onMouseMove={wake}
         onMouseLeave={() => { window.clearTimeout(idleTimer.current); setActive(false) }}
-        className={cn("relative aspect-video w-full overflow-hidden rounded-xl border bg-[#F4F3EF] shadow-sm", playing && !active && "cursor-none [&_canvas]:cursor-none")}
+        className={cn("relative aspect-video w-full overflow-hidden rounded-xl border bg-[#F4F3EF] shadow-sm", full && "rounded-none border-0 shadow-none", playing && !active && "cursor-none [&_canvas]:cursor-none")}
       >
         <canvas ref={canvasRef} width={1920} height={1080} className="size-full cursor-pointer" onClick={() => (clockRef.current?.playing ? pause() : play())} />
         {(loading || sceneError || fatal) && (
@@ -259,6 +302,18 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
             </Button>
             <span data-testid="time" className="text-sm tabular-nums">{`${clock(time)} / ${clock(d)}`}</span>
             {chapter && <span className="truncate text-sm text-white/80">· {chapter}</span>}
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              <Button
+                variant="ghost" size="sm" data-testid="speed" onClick={nextSpeed}
+                aria-label={`Speed ${speed}×, click for ${SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]}×`}
+                className="min-w-14 tabular-nums text-white hover:bg-white/15 hover:text-white"
+              >
+                {speed}×
+              </Button>
+              <Button size="icon" variant="ghost" data-testid="fullscreen" onClick={toggleFull} aria-label={full ? "Exit full screen (f)" : "Full screen (f)"} className="text-white hover:bg-white/15 hover:text-white">
+                {full ? <MinimizeIcon /> : <MaximizeIcon />}
+              </Button>
+            </div>
           </div>
         </div>
         {overlay}
