@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import CanvasKitInit, { type CanvasKit, type Surface } from "canvaskit-wasm/full"
-import { MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon } from "lucide-react"
+import { CaptionsIcon, MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { clock, type Mark, type Project } from "@/lib/api"
+import { clock, type CaptionLine, type Mark, type Project } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { AudioClock } from "@/player/clock"
 import { loadFonts, loadScene, localFrame, sceneAt, type Scene } from "@/player/scenes"
@@ -22,9 +22,22 @@ const savedSpeed = () => {
   try { const v = Number(localStorage.getItem(SPEED_KEY)); return SPEEDS.includes(v) ? v : 1 } catch { return 1 }
 }
 
+const CC_KEY = "openclass:cc"
+const savedCc = () => {
+  try { return localStorage.getItem(CC_KEY) === "1" } catch { return false }
+}
+/** The line to show at t: the latest one started, until the next starts or 0.6 s after its end. */
+export function captionAt(lines: CaptionLine[], t: number): CaptionLine | null {
+  let cur: CaptionLine | null = null
+  for (const l of lines) { if (l.start <= t) cur = l; else break }
+  return cur && t < cur.end + 0.6 ? cur : null
+}
+
 type Props = {
   base: string
   project: Project
+  /** Spoken lines with times (timing.json); the CC button shows only when there are some. */
+  lines?: CaptionLine[]
   markers?: Marker[]
   initialTime?: number
   onTime?: (t: number) => void
@@ -46,12 +59,13 @@ type Props = {
 }
 
 /** Live Lottie playback: one CanvasKit surface, every frame draws the scene at the clock's time. */
-export function LottiePlayer({ base, project, markers = [], initialTime = 0, onTime, onPause, onMarker, onEnded, autoPlay, overlay, marks = [], onMarksChange, poster, ref, className }: Props) {
+export function LottiePlayer({ base, project, lines = [], markers = [], initialTime = 0, onTime, onPause, onMarker, onEnded, autoPlay, overlay, marks = [], onMarksChange, poster, ref, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const [speed, setSpeed] = useState(savedSpeed)
   const speedRef = useRef(speed)
   const [full, setFull] = useState(false)
+  const [cc, setCc] = useState(savedCc)
   const clockRef = useRef<AudioClock | null>(null)
   const dirty = useRef(true)
   const [ready, setReady] = useState(false)
@@ -207,6 +221,23 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
     document.addEventListener("fullscreenchange", on)
     return () => document.removeEventListener("fullscreenchange", on)
   }, [])
+  const toggleCc = useCallback(() => setCc((v) => {
+    try { localStorage.setItem(CC_KEY, v ? "0" : "1") } catch { /* private mode: not kept */ }
+    return !v
+  }), [])
+  const hasLines = lines.length > 0
+  useEffect(() => {
+    if (!hasLines) return
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (e.key !== "c" && e.key !== "C") return
+      if (e.metaKey || e.ctrlKey || e.altKey || t?.tagName === "INPUT" || t?.tagName === "TEXTAREA" || t?.isContentEditable) return
+      e.preventDefault()
+      toggleCc()
+    }
+    window.addEventListener("keydown", key)
+    return () => window.removeEventListener("keydown", key)
+  }, [hasLines, toggleCc])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
@@ -243,7 +274,7 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
         data-playing={playing ? "1" : undefined}
         onMouseMove={wake}
         onMouseLeave={() => { window.clearTimeout(idleTimer.current); setActive(false) }}
-        className={cn("relative aspect-video w-full overflow-hidden rounded-xl border bg-[#F4F3EF] shadow-sm", full && "rounded-none border-0 shadow-none", playing && !active && "cursor-none [&_canvas]:cursor-none")}
+        className={cn("relative aspect-video w-full [container-type:inline-size] overflow-hidden rounded-xl border bg-[#F4F3EF] shadow-sm", full && "rounded-none border-0 shadow-none", playing && !active && "cursor-none [&_canvas]:cursor-none")}
       >
         <canvas ref={canvasRef} width={1920} height={1080} className="size-full cursor-pointer" onClick={() => (clockRef.current?.playing ? pause() : play())} />
         {(loading || sceneError || fatal) && (
@@ -262,6 +293,14 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
             <div className="flex size-20 items-center justify-center rounded-full bg-black/55 text-white shadow-lg [&_svg]:size-9"><PlayIcon className="translate-x-0.5" /></div>
           </div>
         )}
+        {cc && hasLines && (() => {
+          const line = captionAt(lines, time)
+          return line && (
+            <div aria-hidden className={cn("pointer-events-none absolute inset-x-0 flex justify-center px-[6%] transition-[bottom] duration-300", !playing || active ? "bottom-[6.5rem]" : "bottom-[5%]")}>
+              <p data-testid="caption" className="line-clamp-2 max-w-full rounded-[0.5em] bg-black/70 px-[0.6em] py-[0.25em] text-center leading-snug text-white" style={{ fontSize: "max(0.8rem, 2.4cqw)" }}>{line.text}</p>
+            </div>
+          )
+        })()}
         <div
           data-testid="controls"
           data-shown={!playing || active ? "1" : "0"}
@@ -310,6 +349,15 @@ export function LottiePlayer({ base, project, markers = [], initialTime = 0, onT
               >
                 {speed}×
               </Button>
+              {hasLines && (
+                <Button
+                  size="icon" variant="ghost" data-testid="cc" onClick={toggleCc} aria-pressed={cc}
+                  aria-label={cc ? "Turn captions off (c)" : "Turn captions on (c)"}
+                  className={cn("text-white hover:bg-white/15 hover:text-white", cc && "bg-white/25")}
+                >
+                  <CaptionsIcon />
+                </Button>
+              )}
               <Button size="icon" variant="ghost" data-testid="fullscreen" onClick={toggleFull} aria-label={full ? "Exit full screen (f)" : "Full screen (f)"} className="text-white hover:bg-white/15 hover:text-white">
                 {full ? <MinimizeIcon /> : <MaximizeIcon />}
               </Button>

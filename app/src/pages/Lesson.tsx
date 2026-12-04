@@ -14,7 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ask, clock, fileUrl, type Mark, events, getCourse, getListener, getProject, getQuestions, getQuiz, type Course, type Project, type Question, type Quiz } from "@/lib/api"
+import { ask, clock, fileUrl, type Mark, events, getCaptions, getCourse, getListener, getProject, getQuestions, getQuiz, type CaptionLine, type Course, type Project, type Question, type Quiz } from "@/lib/api"
 import { readQuizResult, readWatched, saveLessonState, saveQuizResult, saveWatched, type QuizResult } from "@/lib/progress"
 
 /** "## grid" sections of script.md → { grid: "first sentence…" } */
@@ -44,6 +44,7 @@ export function LessonPage() {
   const [marks, setMarks] = useState<Mark[]>([])
   const [watched, setWatched] = useState<Set<string>>(() => readWatched(slug, lesson))
   /** undefined while loading, null when the lesson has no quiz */
+  const [lines, setLines] = useState<CaptionLine[]>([])
   const [quiz, setQuiz] = useState<Quiz | null | undefined>(undefined)
   const [quizResult, setQuizResult] = useState<QuizResult | null>(() => readQuizResult(slug, lesson))
   /** What covers the video: the quiz, the end-of-lesson card, or nothing. */
@@ -71,6 +72,8 @@ export function LessonPage() {
       setCourse(c)
       if (c.lessons.find((l) => l.id === lesson)?.quiz) getQuiz(slug, lesson).then(setQuiz)
       else setQuiz(null)
+      if (c.lessons.find((l) => l.id === lesson)?.captions) getCaptions(slug, lesson).then(setLines)
+      else setLines([])
     }, (e) => { setError(e.message); setQuiz(null) })
     getProject(slug, lesson).then(setProject, (e) => setError(e.message))
     fetch(`/files/${slug}/lessons/${lesson}/script.md`).then((r) => (r.ok ? r.text() : "")).then((t) => setScript(parseScript(t)), () => {})
@@ -121,6 +124,7 @@ export function LessonPage() {
               ref={player}
               base={`/files/${slug}/lessons/${lesson}`}
               project={project}
+              lines={lines}
               initialTime={time}
               marks={marks}
               onMarksChange={setMarks}

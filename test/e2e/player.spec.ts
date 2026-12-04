@@ -156,3 +156,82 @@ test("full screen by the button and by f; f typed in the Ask box does not toggle
   await expect(page.getByLabel(/Ask about this moment/)).toHaveValue("f");
   expect(await isFull()).toBe(null);
 });
+
+/** A copy of the example course whose lesson has (or has not) a timing.json with two spoken lines. */
+function courseWithTiming(slug: string, withTiming: boolean) {
+  const dst = join(E2E_HOME, slug);
+  cpSync(join(E2E_HOME, "lora-math"), dst, { recursive: true });
+  const cj = JSON.parse(readFileSync(join(dst, "course.json"), "utf8"));
+  writeFileSync(join(dst, "course.json"), JSON.stringify({ ...cj, title: slug }));
+  const lines = [
+    { scene: "a", id: "a1", text: "First spoken line.", start: 2, end: 4 },
+    { scene: "a", id: "a2", text: "Second spoken line.", start: 4.2, end: 6 },
+  ];
+  if (withTiming) writeFileSync(join(dst, "lessons/01-math-tour/timing.json"), JSON.stringify({ total: 70, scenes: [], lines, words: [] }));
+}
+
+test("captions: CC toggles the current line, the line follows the time, and it is remembered", async ({ page }) => {
+  courseWithTiming("cc-on", true);
+  await page.goto("/c/cc-on/01-math-tour?t=3");
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  const cc = page.getByTestId("cc"), cap = page.getByTestId("caption");
+  await expect(cc).toHaveAttribute("aria-pressed", "false"); // default off
+  await expect(cap).toHaveCount(0);
+  await cc.click();
+  await expect(cc).toHaveAttribute("aria-pressed", "true");
+  await expect(cap).toHaveText("First spoken line.");
+  // sits above the controls and does not take clicks
+  await expect(cap).toBeVisible();
+  const c = (await cap.boundingBox())!, bar = (await page.getByTestId("controls").locator("[data-testid=time]").boundingBox())!;
+  expect(c.y + c.height).toBeLessThan(bar.y);
+  await expect(cap.locator("xpath=..")).toHaveCSS("pointer-events", "none");
+  // scrub to the second line, into the gap after it (0.6 s grace), then well after it
+  await page.goto("/c/cc-on/01-math-tour?t=5");
+  await expect(page.getByTestId("caption")).toHaveText("Second spoken line.");
+  await page.goto("/c/cc-on/01-math-tour?t=6.4");
+  await expect(page.getByTestId("caption")).toHaveText("Second spoken line.");
+  await page.goto("/c/cc-on/01-math-tour?t=7");
+  await expect(page.getByTestId("caption")).toHaveCount(0);
+  await page.goto("/c/cc-on/01-math-tour?t=1");
+  await expect(page.getByTestId("caption")).toHaveCount(0);
+  await expect(page.getByTestId("cc")).toHaveAttribute("aria-pressed", "true"); // remembered across loads
+  await page.getByTestId("cc").click();
+  await page.reload();
+  await expect(page.getByTestId("cc")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("captions: the c key toggles them, but not while typing in the Ask box", async ({ page }) => {
+  courseWithTiming("cc-key", true);
+  await page.goto("/c/cc-key/01-math-tour?t=3");
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  await page.locator("body").click({ position: { x: 2, y: 2 } });
+  await page.keyboard.press("c");
+  await expect(page.getByTestId("caption")).toHaveText("First spoken line.");
+  await page.keyboard.press("Control+c");
+  await expect(page.getByTestId("caption")).toHaveCount(1);
+  await page.keyboard.press("c");
+  await expect(page.getByTestId("caption")).toHaveCount(0);
+  await page.getByLabel(/Ask about this moment/).press("c");
+  await expect(page.getByLabel(/Ask about this moment/)).toHaveValue("c");
+  await expect(page.getByTestId("cc")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("captions: no CC button for a lesson without timing.json, and in full screen the text still shows", async ({ page }) => {
+  courseWithTiming("cc-none", false);
+  await page.goto("/c/cc-none/01-math-tour?t=3");
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  await expect(page.getByTestId("fullscreen")).toBeVisible();
+  await expect(page.getByTestId("cc")).toHaveCount(0);
+  await page.keyboard.press("c");
+  await expect(page.getByTestId("caption")).toHaveCount(0);
+  courseWithTiming("cc-full", true);
+  await page.goto("/c/cc-full/01-math-tour?t=3");
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  await page.getByTestId("cc").click();
+  const size = () => page.getByTestId("caption").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  const small = await size();
+  await page.getByTestId("fullscreen").click();
+  await expect(page.getByTestId("player")).toHaveAttribute("data-full", "1");
+  await expect(page.getByTestId("caption")).toHaveText("First spoken line.");
+  expect(await size()).toBeGreaterThan(small); // scales with the video
+});

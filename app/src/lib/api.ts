@@ -1,5 +1,5 @@
 export type LessonStatus = "planned" | "scripted" | "built" | "broken"
-export type Lesson = { id: string; title: string; description?: string; status: LessonStatus; thumbnail?: string | null; quiz?: boolean }
+export type Lesson = { id: string; title: string; description?: string; status: LessonStatus; thumbnail?: string | null; quiz?: boolean; captions?: boolean }
 export type CourseSummary = { slug: string; title: string; description: string; kind: "generated" | "youtube"; lessons: Lesson[]; thumbnail?: string | null; openQuestions: number; broken?: boolean }
 export type Course = CourseSummary & { plan: string | null }
 export type SceneDef = { id: string; title?: string; start: number; end: number }
@@ -55,3 +55,11 @@ export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String
 
 /** A course file's URL (thumbnails are course-relative paths). */
 export const fileUrl = (slug: string, rel: string) => `/files/${slug}/${rel}`
+
+export type CaptionLine = { text: string; start: number; end: number }
+/** The spoken lines of a lesson (from its timing.json), or [] when it has none or the file is unreadable. Fetch only when the lesson lists `captions`. */
+export const getCaptions = (slug: string, lesson: string): Promise<CaptionLine[]> =>
+  fetch(`/files/${slug}/lessons/${lesson}/timing.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((t) => (Array.isArray(t?.lines) ? (t.lines as CaptionLine[]).filter((l) => l && typeof l.text === "string" && Number.isFinite(l.start) && Number.isFinite(l.end)).sort((a, b) => a.start - b.start) : []))
+    .catch(() => [])

@@ -34,7 +34,7 @@ describe("home", () => {
     const cs = listCourses(home);
     expect(cs.map((c) => c.slug)).toEqual(["lora-math"]);
     expect(cs[0].title).toBe("LoRA, visually");
-    expect(cs[0].lessons).toEqual([{ id: "01-math-tour", title: "A tour of the math", status: "built", description: expect.any(String), thumbnail: expect.stringMatching(/^lessons\/01-math-tour\/thumbnail\.png\?v=\d+$/), quiz: false }]);
+    expect(cs[0].lessons).toEqual([{ id: "01-math-tour", title: "A tour of the math", status: "built", description: expect.any(String), thumbnail: expect.stringMatching(/^lessons\/01-math-tour\/thumbnail\.png\?v=\d+$/), quiz: false, captions: false }]);
     expect(cs[0].thumbnail).toBe(cs[0].lessons[0].thumbnail);
     expect(cs[0].openQuestions).toBe(0);
   });
