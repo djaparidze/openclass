@@ -40,7 +40,7 @@ Needs Node 22 or newer.
 
 ## Use
 
-In Claude Code or Codex, type:
+In Claude Code type `/openclass`; in Codex type `$openclass`:
 
 - `/openclass` — opens the app at http://localhost:3360 and answers your questions while you watch.
 - `/openclass new` — makes a new course. You give a title and a description, approve the plan, and it builds.

@@ -62,8 +62,11 @@ test("ask round trip", async ({ page }) => {
   await expect(connectBox.getByText(`cd ${E2E_HOME}`)).toBeVisible(); // the folder the server really uses (shown as ~/… when under the home dir)
   await expect(connectBox.getByText("claude", { exact: true })).toBeVisible();
   await expect(connectBox.getByText("/openclass", { exact: true })).toBeVisible();
-  await expect(connectBox.getByText("Codex works too.")).toBeVisible();
   await expect(connectBox.getByRole("button", { name: /^Copy/ })).toHaveCount(3);
+  await connectBox.getByRole("button", { name: "Codex" }).click(); // the same steps for Codex
+  await expect(connectBox.getByText("codex", { exact: true })).toBeVisible();
+  await expect(connectBox.getByText("$openclass", { exact: true })).toBeVisible();
+  await connectBox.getByRole("button", { name: "Claude Code" }).click();
   await expect(page.getByLabel(/Ask about this moment/)).toHaveCount(0);
   await expect(page.getByText("No agent is listening")).toHaveCount(0);
   connect();
