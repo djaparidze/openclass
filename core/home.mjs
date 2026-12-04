@@ -54,7 +54,7 @@ function summary(home, slug) {
   if (!c || typeof c !== "object" || Array.isArray(c)) {
     return { slug, title: slug, description: "This course's course.json could not be read.", kind: "generated", lessons: [], thumbnail: null, openQuestions: 0, broken: true };
   }
-  const lessons = (Array.isArray(c.lessons) ? c.lessons : []).filter((l) => l && typeof l === "object" && l.id != null).map((l) => ({ id: String(l.id), title: String(l.title ?? l.id), description: String(l.description ?? ""), status: lessonStatus(join(cdir, "lessons", String(l.id))), thumbnail: validSlug(String(l.id)) ? asset(cdir, `lessons/${l.id}/thumbnail.png`) : null }));
+  const lessons = (Array.isArray(c.lessons) ? c.lessons : []).filter((l) => l && typeof l === "object" && l.id != null).map((l) => ({ id: String(l.id), title: String(l.title ?? l.id), description: String(l.description ?? ""), status: lessonStatus(join(cdir, "lessons", String(l.id))), thumbnail: validSlug(String(l.id)) ? asset(cdir, `lessons/${l.id}/thumbnail.png`) : null, quiz: validSlug(String(l.id)) && existsSync(join(cdir, "lessons", String(l.id), "quiz.json")) }));
   const thumbnail = asset(cdir, "thumbnail.png") ?? lessons.find((l) => l.thumbnail)?.thumbnail ?? null;
   return { slug, title: String(c.title ?? slug), description: String(c.description ?? ""), kind: c.kind === "youtube" ? "youtube" : "generated", lessons, thumbnail, openQuestions: countOpen(cdir) };
 }

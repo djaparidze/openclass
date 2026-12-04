@@ -17,15 +17,25 @@ type Props = {
 
 /** End of a lesson: "Up next" with a 5-second countdown (like autoplay elsewhere), or "Course complete". */
 export function UpNext({ next, onPlay, onCancel, onReplay }: Props) {
-  const counting = !!next?.ready
+  /** Clicking or typing anywhere else on the page (say, the Ask box) stops the countdown: no surprise navigation. */
+  const [held, setHeld] = useState(false)
+  const counting = !!next?.ready && !held
   const [left, setLeft] = useState(SECONDS)
+  const card = useRef<HTMLDivElement>(null)
   const playBtn = useRef<HTMLButtonElement>(null)
   const done = useRef(false)
   const cb = useRef({ onPlay, onCancel })
   useEffect(() => { cb.current = { onPlay, onCancel } })
 
   useEffect(() => {
-    playBtn.current?.focus()
+    playBtn.current?.focus() // inside the card, so it does not count as "elsewhere"
+    const outside = (e: Event) => { if (!card.current?.contains(e.target as Node)) setHeld(true) }
+    document.addEventListener("pointerdown", outside, true)
+    document.addEventListener("focusin", outside, true)
+    return () => { document.removeEventListener("pointerdown", outside, true); document.removeEventListener("focusin", outside, true) }
+  }, [])
+
+  useEffect(() => {
     if (!counting) return
     const end = performance.now() + SECONDS * 1000
     const id = window.setInterval(() => {
@@ -44,7 +54,7 @@ export function UpNext({ next, onPlay, onCancel, onReplay }: Props) {
 
   return (
     <div data-testid="up-next" role="dialog" aria-labelledby="up-next-title" className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
-      <div className="flex w-full max-w-md flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-lg ring-1 ring-foreground/10">
+      <div ref={card} className="flex w-full max-w-md flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-lg ring-1 ring-foreground/10">
         {next ? (
           <div className="flex items-center gap-4">
             {counting && (
@@ -57,7 +67,7 @@ export function UpNext({ next, onPlay, onCancel, onReplay }: Props) {
               </div>
             )}
             <div className="flex min-w-0 flex-col gap-1">
-              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{counting ? "Up next" : "Next lesson is not ready yet"}</p>
+              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{next.ready ? "Up next" : "Next lesson is not ready yet"}</p>
               <h2 id="up-next-title" className="font-heading text-lg font-semibold">Lesson {next.n} · {next.title}</h2>
             </div>
           </div>
@@ -72,7 +82,7 @@ export function UpNext({ next, onPlay, onCancel, onReplay }: Props) {
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={onReplay}><RotateCcwIcon data-icon="inline-start" />Replay</Button>
-          {counting
+          {next?.ready
             ? <>
                 <Button variant="outline" onClick={onCancel}>Cancel</Button>
                 <Button ref={playBtn} onClick={() => { done.current = true; onPlay() }}><PlayIcon data-icon="inline-start" />Play now</Button>

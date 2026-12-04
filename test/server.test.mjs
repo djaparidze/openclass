@@ -75,12 +75,15 @@ describe("server", () => {
     const url = "/api/courses/lora-math/lessons/01-math-tour/quiz";
     const file = join(home, "lora-math/lessons/01-math-tour/quiz.json");
     expect((await api(url)).status).toBe(404);
+    const flag = async () => (await (await api("/api/courses/lora-math")).json()).lessons[0].quiz;
+    expect(await flag()).toBe(false);
     const quiz = { questions: [{ q: "Rank of an outer product?", choices: ["0", "1", "2"], answer: 1, why: "One column times one row." }] };
     writeFileSync(file, JSON.stringify(quiz));
     try {
       const ok = await api(url);
       expect(ok.status).toBe(200);
       expect(await ok.json()).toEqual(quiz);
+      expect(await flag()).toBe(true); // the course payload says which lessons have a quiz
       writeFileSync(file, JSON.stringify({ questions: [{ ...quiz.questions[0], answer: 7 }] }));
       const bad = await api(url);
       expect(bad.status).toBe(422);

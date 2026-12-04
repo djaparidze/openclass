@@ -66,9 +66,13 @@ export function LessonPage() {
 
   const refresh = useCallback(() => getQuestions(slug, lesson).then(setQuestions, () => {}), [slug, lesson])
   useEffect(() => {
-    getCourse(slug).then(setCourse, (e) => setError(e.message))
+    // quiz.json is fetched only when the course says the lesson has one (no 404 per lesson without a quiz)
+    getCourse(slug).then((c) => {
+      setCourse(c)
+      if (c.lessons.find((l) => l.id === lesson)?.quiz) getQuiz(slug, lesson).then(setQuiz)
+      else setQuiz(null)
+    }, (e) => { setError(e.message); setQuiz(null) })
     getProject(slug, lesson).then(setProject, (e) => setError(e.message))
-    getQuiz(slug, lesson).then(setQuiz)
     fetch(`/files/${slug}/lessons/${lesson}/script.md`).then((r) => (r.ok ? r.text() : "")).then((t) => setScript(parseScript(t)), () => {})
     getListener().then((l) => setAlive(l.alive), () => {})
     refresh()

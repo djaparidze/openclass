@@ -57,8 +57,8 @@ export function QuizOverlay({ quiz, onFinish }: { quiz: Quiz; onFinish: (r: Quiz
       data-testid="quiz"
       className="absolute inset-0 z-20 flex overflow-y-auto bg-background/95 outline-none backdrop-blur-sm"
     >
-      <div className="m-auto flex w-full max-w-2xl flex-col gap-4 p-6 sm:p-10">
-        <div className="flex items-center justify-between gap-4">
+      <div className="m-auto flex w-full max-w-2xl flex-col gap-4 px-6 pb-6 sm:px-10 sm:pb-8">
+        <div className="sticky top-0 z-10 -mx-2 flex items-center justify-between gap-4 bg-background/95 px-2 pt-4 pb-1 sm:pt-6">
           <p className="text-sm font-medium text-muted-foreground" data-testid="quiz-progress">Check yourself · {i + 1} of {quiz.questions.length}</p>
           <Button variant="ghost" size="sm" onClick={() => onFinish("skipped")}>Skip check</Button>
         </div>
