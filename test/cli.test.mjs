@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addQuestion, listQuestions } from "../core/inbox.mjs";
+import { addQuestion, listQuestions, requestVideo } from "../core/inbox.mjs";
 
 let home;
 const oc = (args, input) => spawnSync(process.execPath, ["bin/openclass.mjs", ...args, "--home", home], { encoding: "utf8", input, timeout: 60_000 });
@@ -13,7 +13,7 @@ describe("cli", () => {
   it("--help lists the commands", () => {
     const r = oc(["--help"]);
     expect(r.status).toBe(0);
-    for (const c of ["serve", "next", "answer", "new", "build", "check", "still", "thumb", "list"]) expect(r.stdout).toContain(`openclass ${c}`);
+    for (const c of ["serve", "next", "answer", "new", "build", "check", "still", "thumb", "list", "video"]) expect(r.stdout).toContain(`openclass ${c}`);
   });
 
   it("new then list", () => {
@@ -71,5 +71,26 @@ describe("cli", () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("the learner marked 1 spot");
     expect(r.stdout).toMatch(/marked still: .*marked\.png/);
+  });
+
+  it("answer --suggest-video, then next returns the video request, then video --later", () => {
+    oc(["list"]);
+    const q = addQuestion(home, "lora-math", { lesson: "01-math-tour", at: 31.4, text: "why is B tall and thin?" });
+    oc(["next", "--timeout", "5"]);
+    expect(oc(["answer", "lora-math", q.id, "--suggest-video"], "Because r is small.").status).toBe(0);
+    expect(listQuestions(home, "lora-math")[0].suggestVideo).toBe(true);
+    requestVideo(home, "lora-math", q.id);
+    const r = oc(["next", "--timeout", "5"]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(`video for question: ${q.id}`);
+    expect(r.stdout).toContain("course: lora-math");
+    expect(r.stdout).toContain("scene: grid");
+    expect(r.stdout).toContain("why is B tall and thin?");
+    expect(r.stdout).toContain("Because r is small.");
+    expect(r.stdout).toContain("references/answer-video.md");
+    expect(oc(["video", "lora-math", q.id]).status).toBe(1); // needs --later
+    expect(oc(["video", "lora-math", q.id, "--later"]).status).toBe(0);
+    expect(listQuestions(home, "lora-math")[0].video).toBe("later");
+    expect(oc(["video", "lora-math", "q999-x", "--later"]).status).toBe(1);
   });
 });

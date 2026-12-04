@@ -6,15 +6,13 @@ import { AskPanel } from "@/components/AskPanel"
 import { CourseSummaryCard } from "@/components/CourseSummaryCard"
 import { lastLessonKey } from "@/pages/Course"
 import { Header } from "@/components/Header"
-import { ListenerBanner } from "@/components/ListenerBanner"
 import { LottiePlayer, type PlayerHandle } from "@/components/LottiePlayer"
 import { QuizOverlay } from "@/components/QuizOverlay"
 import { UpNext, type NextLesson } from "@/components/UpNext"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ask, clock, fileUrl, type Mark, events, getCaptions, getCourse, getListener, getProject, getQuestions, getQuiz, type CaptionLine, type Course, type Project, type Question, type Quiz } from "@/lib/api"
+import { ask, clock, fileUrl, type Mark, events, getCaptions, getCourse, getListener, getProject, getQuestions, getQuiz, requestVideo, type CaptionLine, type Course, type Project, type Question, type Quiz } from "@/lib/api"
 import { readQuizResult, readWatched, saveLessonState, saveQuizResult, saveWatched, type QuizResult } from "@/lib/progress"
 
 /** "## grid" sections of script.md → { grid: "first sentence…" } */
@@ -38,6 +36,7 @@ export function LessonPage() {
   const [script, setScript] = useState<Record<string, string>>({})
   const [questions, setQuestions] = useState<Question[]>([])
   const [alive, setAlive] = useState<boolean | null>(null)
+  const [home, setHome] = useState("~/OpenClass")
   const [error, setError] = useState<string | null>(null)
   const [time, setTime] = useState(Number(params.get("t") ?? 0) || 0)
   const [focusKey, setFocusKey] = useState(0)
@@ -77,7 +76,7 @@ export function LessonPage() {
     }, (e) => { setError(e.message); setQuiz(null) })
     getProject(slug, lesson).then(setProject, (e) => setError(e.message))
     fetch(`/files/${slug}/lessons/${lesson}/script.md`).then((r) => (r.ok ? r.text() : "")).then((t) => setScript(parseScript(t)), () => {})
-    getListener().then((l) => setAlive(l.alive), () => {})
+    getListener().then((l) => { setAlive(l.alive); if (l.home) setHome(l.home) }, () => {})
     refresh()
     localStorage.setItem(lastLessonKey(slug), lesson)
     return events((e) => {
@@ -184,27 +183,30 @@ export function LessonPage() {
           )}
         </div>
         <aside className="flex flex-col gap-4">
-          <ListenerBanner alive={alive} />
           <Card>
             <CardHeader><CardTitle>Ask</CardTitle></CardHeader>
             <CardContent>
-              <ScrollArea className="max-h-[calc(100svh-16rem)]">
-                <AskPanel
-                  at={time}
-                  questions={questions}
-                  focusKey={focusKey}
-                  onJump={(t) => { player.current?.pause(); seekTo(t) }}
-                  marked={marks.length}
-                  onClearMarks={() => setMarks([])}
-                  onAsk={async (text) => {
-                    player.current?.pause()
-                    const at = player.current?.time() ?? time
-                    const q = await ask(slug, { lesson, at, text, marks })
-                    setMarks([])
-                    setQuestions((qs) => [...qs, q])
-                  }}
-                />
-              </ScrollArea>
+              <AskPanel
+                at={time}
+                questions={questions}
+                alive={alive}
+                home={home}
+                focusKey={focusKey}
+                onJump={(t) => { player.current?.pause(); seekTo(t) }}
+                marked={marks.length}
+                onClearMarks={() => setMarks([])}
+                onAsk={async (text) => {
+                  player.current?.pause()
+                  const at = player.current?.time() ?? time
+                  const q = await ask(slug, { lesson, at, text, marks })
+                  setMarks([])
+                  setQuestions((qs) => [...qs, q])
+                }}
+                onVideo={async (id) => {
+                  const q = await requestVideo(slug, id)
+                  setQuestions((qs) => qs.map((x) => (x.id === id ? q : x)))
+                }}
+              />
             </CardContent>
           </Card>
           {course && <CourseSummaryCard course={course} current={lesson} />}

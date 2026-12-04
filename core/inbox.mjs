@@ -64,13 +64,35 @@ export function listQuestions(home, slug, lesson) {
   return out.filter((q) => !lesson || q.lesson === lesson).sort((a, b) => a.asked.localeCompare(b.asked) || a.id.localeCompare(b.id));
 }
 
-export function answer(home, slug, id, markdown) {
+const qfile = (home, slug, id) => {
   const f = join(qdir(home, slug), String(id), "question.json");
   if (!/^q\d+-[a-z0-9]+$/.test(String(id)) || !existsSync(f)) throw new NotFound(`question "${id}"`);
+  return f;
+};
+
+export function answer(home, slug, id, markdown, { suggestVideo = false } = {}) {
+  const f = qfile(home, slug, id);
   writeFileSync(join(qdir(home, slug), id, "answer.md"), String(markdown).trim() + "\n");
-  writeJson(f, { ...readJson(f), status: "answered", answered: new Date().toISOString() });
+  writeJson(f, { ...readJson(f), status: "answered", answered: new Date().toISOString(), ...(suggestVideo ? { suggestVideo: true } : {}) });
   const l = lock(home); // answering is a sign of life: keep the page's "listening" state
   if (l && !l.waiting) writeJson(lockFile(home), { ...l, beat: Date.now() });
+  return read(home, slug, id);
+}
+
+/** The learner asks for a short video on an answered question: video = "requested" (the agent picks it up with next()). */
+export function requestVideo(home, slug, id) {
+  const f = qfile(home, slug, id);
+  const q = readJson(f);
+  if (q.status !== "answered") throw Object.assign(new Error("the question has no answer yet"), { status: 409 });
+  if (q.video) return read(home, slug, id); // already asked (or marked "later")
+  writeJson(f, { ...q, video: "requested", videoRequested: new Date().toISOString() });
+  return read(home, slug, id);
+}
+
+/** The agent cannot make the video yet: the page shows "Not available yet". */
+export function videoLater(home, slug, id) {
+  const f = qfile(home, slug, id);
+  writeJson(f, { ...readJson(f), video: "later" });
   return read(home, slug, id);
 }
 
@@ -99,21 +121,32 @@ export function acquireListener(home) {
   return release;
 }
 
-/** Wait for the oldest pending question in any course, claim it ("working"), return it with its course; null on timeout. */
+/** Wait for the oldest open item in any course (a pending question, or an answered question whose video was requested),
+ *  claim it ("working" / video "making"), return it with its course and kind ("question" | "video"); null on timeout. */
 export async function next(home, { timeoutMs = 500_000, pollMs = 500 } = {}) {
-  const takeover = !listenerAlive(home); // the previous session is gone: its claimed questions go back in the queue
+  const takeover = !listenerAlive(home); // the previous session is gone: its claimed items go back in the queue
   const release = acquireListener(home);
   const end = Date.now() + timeoutMs;
   try {
     for (;;) {
       const now = Date.now();
-      const open = (q) => q.status === "pending" || (q.status === "working" && (takeover || !(now - (q.claimed ?? 0) < CLAIM_STALE_MS)));
-      const pending = listCourses(home).flatMap((c) => listQuestions(home, c.slug).filter(open).map((q) => ({ ...q, course: c.slug })));
-      pending.sort((a, b) => a.asked.localeCompare(b.asked) || a.id.localeCompare(b.id));
-      const q = pending[0];
+      const stale = (claimed, taken) => taken && (takeover || !(now - (claimed ?? 0) < CLAIM_STALE_MS));
+      const items = [];
+      for (const c of listCourses(home)) {
+        for (const q of listQuestions(home, c.slug)) {
+          if (q.status === "pending" || (q.status === "working" && stale(q.claimed, true))) items.push({ ...q, course: c.slug, kind: "question", since: q.asked });
+          else if (q.status === "answered" && (q.video === "requested" || (q.video === "making" && stale(q.videoClaimed, true)))) items.push({ ...q, course: c.slug, kind: "video", since: q.videoRequested ?? q.asked });
+        }
+      }
+      items.sort((a, b) => a.since.localeCompare(b.since) || a.id.localeCompare(b.id));
+      const q = items[0];
       if (q) {
         const f = join(qdir(home, q.course), q.id, "question.json");
         const claimed = Date.now();
+        if (q.kind === "video") {
+          writeJson(f, { ...readJson(f), video: "making", videoClaimed: claimed });
+          return { ...q, video: "making", videoClaimed: claimed };
+        }
         writeJson(f, { ...readJson(f), status: "working", claimed });
         return { ...q, status: "working", claimed };
       }

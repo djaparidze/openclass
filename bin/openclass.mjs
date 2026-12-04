@@ -8,7 +8,8 @@ const HELP = `OpenClass: courses with an AI teacher inside, on your own machine.
 
   openclass serve [--port N] [--open]          start the local app (default port 3360)
   openclass next [--timeout S]                 wait for a learner's question (exit 0 = got one, 2 = none yet, 3 = another session listens)
-  openclass answer <course> <qid> [--file F]   save the answer (markdown from --file or stdin)
+  openclass answer <course> <qid> [--file F] [--suggest-video]   save the answer (markdown from --file or stdin)
+  openclass video <course> <qid> --later       tell the page the video is not available yet
   openclass new --title T [--description D]    create a course, print its slug and folder
   openclass build <course> <lesson> [scene]    run the scenes' build.mjs and lay out project.json
   openclass check <course> <lesson> [scene]    validate scenes and quiz.json (exit 1 on problems)
@@ -23,7 +24,7 @@ const { values: o, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     home: { type: "string" }, port: { type: "string" }, open: { type: "boolean" }, timeout: { type: "string" },
-    file: { type: "string" }, title: { type: "string" }, description: { type: "string" }, sheet: { type: "boolean" },
+    file: { type: "string" }, title: { type: "string" }, description: { type: "string" }, sheet: { type: "boolean" }, "suggest-video": { type: "boolean" }, later: { type: "boolean" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -60,6 +61,14 @@ try {
         throw e;
       }
       if (!q) { console.log("no question yet (run openclass next again)"); process.exit(2); }
+      if (q.kind === "video") {
+        console.log([
+          `video for question: ${q.id}`, `course: ${q.course}`, `lesson: ${q.lesson}`, `at: ${clock(q.at)}`,
+          `scene: ${q.context?.scene ?? "-"} (${q.context?.sceneAt ?? 0}s into it)`, "", "the learner asked:", q.text, "", "your text answer:", q.answer ?? "", "",
+          "the learner pressed \"Explain with a video\". Make a short answer chapter (see references/answer-video.md).",
+        ].join("\n"));
+        process.exit(0);
+      }
       let marked = "";
       if (q.marks?.length) {
         const { markedStill } = await import("../engine/still.mjs");
@@ -82,8 +91,16 @@ try {
       const text = o.file ? readFileSync(o.file, "utf8") : readFileSync(0, "utf8");
       if (!text.trim()) fail("the answer is empty");
       const { answer } = await import("../core/inbox.mjs");
-      answer(home, course, id, text);
+      answer(home, course, id, text, { suggestVideo: !!o["suggest-video"] });
       console.log(`answered ${id}`);
+      break;
+    }
+    case "video": {
+      const [course, id] = args;
+      if (!course || !id || !o.later) fail("usage: openclass video <course> <qid> --later");
+      const { videoLater } = await import("../core/inbox.mjs");
+      videoLater(home, course, id);
+      console.log(`video for ${id} marked not available yet`);
       break;
     }
     case "new": {

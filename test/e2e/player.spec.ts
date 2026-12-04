@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { cpSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { E2E_HOME } from "./home.mjs";
+import { E2E_HOME, connect } from "./home.mjs";
 
 /** Share of canvas pixels that differ from paper #F4F3EF. */
 async function inkShare(page: Page) {
@@ -138,6 +138,7 @@ test("speed: the button steps 1× → 1.25× → 1.5× → 2×, time runs twice 
 });
 
 test("full screen by the button and by f; f typed in the Ask box does not toggle it", async ({ page }) => {
+  connect();
   await page.goto("/c/lora-math/01-math-tour?t=2");
   await expect(page.locator("[data-ready]")).toBeVisible();
   const isFull = () => page.evaluate(() => document.fullscreenElement?.getAttribute("data-testid") ?? null);
@@ -201,6 +202,7 @@ test("captions: CC toggles the current line, the line follows the time, and it i
 });
 
 test("captions: the c key toggles them, but not while typing in the Ask box", async ({ page }) => {
+  connect();
   courseWithTiming("cc-key", true);
   await page.goto("/c/cc-key/01-math-tour?t=3");
   await expect(page.locator("[data-ready]")).toBeVisible();

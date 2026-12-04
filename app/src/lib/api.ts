@@ -8,9 +8,11 @@ export type Project = { title: string; fps: number; size: [number, number]; audi
 export type Mark = { x: number; y: number; w: number; h: number }
 export type Question = {
   id: string; lesson: string; at: number; text: string; marks?: Mark[]; status: "pending" | "working" | "answered"; asked: string
+  /** "requested" and "making": the learner asked for a video; "later": the agent cannot make it yet. */
+  video?: "requested" | "making" | "later"; suggestVideo?: boolean
   context?: { scene: string | null; sceneAt: number | null; script: string }; answer: string | null
 }
-export type ServerEvent = { type: "question"; course: string; id: string; lesson: string; status: Question["status"] } | { type: "listener"; alive: boolean }
+export type ServerEvent = { type: "question"; course: string; id: string; lesson: string; status: Question["status"]; video?: Question["video"] | null } | { type: "listener"; alive: boolean }
 
 async function json<T>(r: Response): Promise<T> {
   const body = await r.json().catch(() => ({}))
@@ -40,7 +42,9 @@ export const getQuiz = (slug: string, lesson: string): Promise<Quiz | null> =>
   }, () => null)
 export const getQuestions =(slug: string, lesson: string) => fetch(`/api/courses/${slug}/questions?lesson=${encodeURIComponent(lesson)}`).then((r) => json<Question[]>(r))
 export const ask = (slug: string, b: { lesson: string; at: number; text: string; marks?: Mark[] }) => post(`/api/courses/${slug}/questions`, b).then((r) => json<Question>(r))
-export const getListener = () => fetch("/api/listener").then((r) => json<{ alive: boolean }>(r))
+export const requestVideo = (slug: string, id: string) => post(`/api/courses/${slug}/questions/${id}/video`, {}).then((r) => json<Question>(r))
+/** alive: is an agent listening; home: the course folder, as ~/… when under the user's home. */
+export const getListener = () => fetch("/api/listener").then((r) => json<{ alive: boolean; home?: string }>(r))
 
 /** Server-sent events; returns close(). */
 export function events(on: (e: ServerEvent) => void): () => void {

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import http from "node:http";
 import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { homeDir } from "../core/home.mjs";
 import { answer, acquireListener } from "../core/inbox.mjs";
@@ -114,6 +114,35 @@ describe("server", () => {
       expect(list.at(-1).answer).toBe("Because r is small.");
       expect((await post("/api/courses/lora-math/questions", { lesson: "01-math-tour", at: -1, text: "x" })).status).toBe(400);
     } finally { es.close(); }
+  });
+
+  it("video request → event, stored, refused before the answer", async () => {
+    const r = await post("/api/courses/lora-math/questions", { lesson: "01-math-tour", at: 5, text: "and this?" });
+    const q = await r.json();
+    expect((await post(`/api/courses/lora-math/questions/${q.id}/video`, {})).status).toBe(409);
+    const es = events();
+    try {
+      answer(home, "lora-math", q.id, "Like so.");
+      await es.waitFor((e) => e.ev === "question" && e.data.id === q.id && e.data.status === "answered");
+      const v = await post(`/api/courses/lora-math/questions/${q.id}/video`, {});
+      expect(v.status).toBe(200);
+      expect((await v.json()).video).toBe("requested");
+      await es.waitFor((e) => e.ev === "question" && e.data.id === q.id && e.data.video === "requested");
+      expect((await post("/api/courses/lora-math/questions/q999-x/video", {})).status).toBe(404);
+    } finally { es.close(); }
+  });
+
+  it("the listener answer names the course folder", async () => {
+    const l = await (await api("/api/listener")).json();
+    expect(typeof l.home).toBe("string");
+    expect(l.home.endsWith(home.split("/").pop())).toBe(true);
+  });
+
+  it("a course folder under the user's home is shown as ~/…", async () => {
+    const under = await startServer({ home: join(homedir(), ".openclass-test-nonexistent"), port: 0, pollMs: 200 });
+    try {
+      expect((await (await fetch(under.url + "/api/listener")).json()).home).toBe("~/.openclass-test-nonexistent");
+    } finally { under.close(); }
   });
 
   it("listener goes away", async () => {

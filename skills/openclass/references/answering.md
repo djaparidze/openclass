@@ -55,6 +55,12 @@ each one costs, and why the chosen one is the simplest, not by stating that it i
 - About 0.9 s of quiet after each idea (`self.say(gap=0.9)`), about 190 words per minute overall.
 - One idea per line, short sentences, "you".
 
+## 7. When a video would do better
+
+If the idea needs a picture or animation, or several steps the learner must see move, still write the short text
+answer, then send it with `openclass answer <course> <qid> --suggest-video`. The page offers the learner a video
+(see [answer-video.md](answer-video.md)).
+
 ## Lessons
 
 - **q03, first version (2026-11-15):** answered "what is e" with "a number, about 2.718" and showed

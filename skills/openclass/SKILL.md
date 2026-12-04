@@ -26,7 +26,8 @@ Courses are folders in `~/OpenClass/<course>/`. If `openclass` is not on the PAT
 - `openclass check <course> <lesson> [scene]` — check scenes and `quiz.json` (must print "✓ all scenes pass")
 - `openclass still <course> <lesson> <scene> 90,180 --sheet` — pictures of frames, to look at your work
 - `openclass thumb <course> <lesson> <scene> <frame>` — set the lesson's thumbnail
-- `openclass next` / `openclass answer <course> <id>` — wait for a question / send the answer
+- `openclass next` / `openclass answer <course> <id>` — wait for a question / send the answer (`--suggest-video` offers a video)
+- `openclass video <course> <id> --later` — a video request you cannot make yet
 - `openclass list` — courses and lessons
 
 ## Answering questions

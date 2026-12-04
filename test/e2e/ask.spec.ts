@@ -1,11 +1,25 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "@playwright/test";
 import { spawnSync } from "node:child_process";
-import { E2E_HOME } from "./home.mjs";
+import { E2E_HOME, connect, disconnect } from "./home.mjs";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const oc = (args: string[], input?: string) =>
   spawnSync(process.execPath, ["bin/openclass.mjs", ...args, "--home", E2E_HOME], { encoding: "utf8", input, timeout: 30_000 });
+
+const LESSON = "/c/lora-math/01-math-tour";
+const addQ = async (request: APIRequestContext, text: string, at = 12) =>
+  (await (await request.post("/api/courses/lora-math/questions", { data: { lesson: "01-math-tour", at, text } })).json()) as { id: string };
+/** Answer whatever `next` hands out until it hands out the video request for `qid`. */
+function untilVideo(qid: string) {
+  for (let i = 0; i < 30; i++) {
+    const r = oc(["next", "--timeout", "1"]);
+    if (r.stdout.includes(`video for question: ${qid}`)) return r.stdout;
+    const other = r.stdout.match(/^(?:video for )?question: (q\S+)/m)?.[1];
+    if (other && r.stdout.startsWith("question:")) oc(["answer", "lora-math", other], "ok");
+  }
+  throw new Error("no video request came");
+}
 
 test("a course opens on its first ready lesson, with the lessons beside and the course below", async ({ page }) => {
   await page.goto("/c/lora-math");
@@ -38,9 +52,26 @@ test("a new course with no lessons says what to do", async ({ page }) => {
 });
 
 test("ask round trip", async ({ page }) => {
+  disconnect();
   await page.goto("/c/lora-math/01-math-tour?t=31");
   await expect(page.locator('[data-ready="1"]')).toBeVisible();
-  await expect(page.getByText("Run /openclass in Claude Code or Codex to get answers.")).toBeVisible();
+  // nobody listening: only the connect box, no form; connecting swaps in the form, live
+  const connectBox = page.getByRole("region", { name: "Connect your agent" });
+  await expect(connectBox).toBeVisible();
+  await expect(connectBox.getByText("To ask questions, start your agent:")).toBeVisible();
+  await expect(connectBox.getByText(`cd ${E2E_HOME}`)).toBeVisible(); // the folder the server really uses (shown as ~/… when under the home dir)
+  await expect(connectBox.getByText("claude", { exact: true })).toBeVisible();
+  await expect(connectBox.getByText("/openclass", { exact: true })).toBeVisible();
+  await expect(connectBox.getByText("Codex works too.")).toBeVisible();
+  await expect(connectBox.getByRole("button", { name: /^Copy/ })).toHaveCount(3);
+  await expect(page.getByLabel(/Ask about this moment/)).toHaveCount(0);
+  await expect(page.getByText("No agent is listening")).toHaveCount(0);
+  connect();
+  await expect(page.getByLabel("Ask about this moment (0:31)")).toBeVisible();
+  await expect(connectBox).toHaveCount(0);
+  disconnect();
+  await expect(connectBox).toBeVisible();
+  connect();
   await expect(page.getByRole("button", { name: /Grid/ })).toBeVisible(); // chapters
   const box = page.getByLabel("Ask about this moment (0:31)");
   await box.fill("why is B tall and thin?");
@@ -52,7 +83,6 @@ test("ask round trip", async ({ page }) => {
   expect(next.status).toBe(0);
   expect(next.stdout).toContain("scene: grid");
   const qid = next.stdout.match(/question: (q\S+)/)![1];
-  await expect(page.getByText("Run /openclass in Claude Code or Codex to get answers.")).toHaveCount(0);
   expect(oc(["answer", "lora-math", qid], "Because **r** is small.").status).toBe(0);
   await expect(page.getByText("Because")).toBeVisible({ timeout: 5000 });
   await expect(page.getByText("Waiting for your agent…")).toHaveCount(0);
@@ -63,6 +93,7 @@ test("ask round trip", async ({ page }) => {
 });
 
 test("while paused you can mark spots and boxes on the frame; they go with the question", async ({ page }) => {
+  connect();
   await page.goto("/c/lora-math/01-math-tour?t=40");
   await expect(page.locator('[data-ready="1"]')).toBeVisible();
   const layer = page.getByTestId("mark-layer");
@@ -83,4 +114,75 @@ test("while paused you can mark spots and boxes on the frame; they go with the q
   const q = qs.find((x: { text: string }) => x.text === "why these?");
   expect(q.marks).toHaveLength(2);
   expect(q.marks[1].w).toBeGreaterThan(150);
+});
+
+test("past questions stay visible when nobody listens", async ({ page }) => {
+  connect();
+  await page.goto(LESSON);
+  await expect(page.getByText("why is B tall and thin?")).toBeVisible();
+  disconnect();
+  await expect(page.getByRole("region", { name: "Connect your agent" })).toBeVisible();
+  await expect(page.getByText("why is B tall and thin?")).toBeVisible();
+  await expect(page.getByText("Because")).toBeVisible();
+});
+
+test("the questions list scrolls on its own and the form stays put", async ({ page, request }) => {
+  connect();
+  for (let i = 1; i <= 12; i++) await addQ(request, `scroll question ${i}`, i);
+  await page.goto(LESSON);
+  const list = page.getByTestId("ask-list");
+  const viewport = list.locator('[data-slot="scroll-area-viewport"]');
+  await expect(page.getByText("scroll question 12")).toBeVisible(); // newest first
+  const box = page.getByLabel(/Ask about this moment/);
+  const before = await box.boundingBox();
+  const m = await viewport.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight, overflow: getComputedStyle(el).overflowY }));
+  expect(m.scroll).toBeGreaterThan(m.client);
+  expect(m.client).toBeLessThan(900);
+  expect(["scroll", "auto"]).toContain(m.overflow);
+  await viewport.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await expect(page.getByText("scroll question 1", { exact: true })).toBeInViewport();
+  expect(await box.boundingBox()).toEqual(before);
+});
+
+test("Explain with a video: request, live status, then not available yet", async ({ page, request }) => {
+  connect();
+  const { id } = await addQ(request, "video question");
+  expect(oc(["answer", "lora-math", id], "A text answer.").status).toBe(0);
+  await page.goto(LESSON);
+  const item = page.getByRole("listitem").filter({ hasText: "video question" });
+  await expect(item.getByText("A text answer.")).toBeVisible();
+  await expect(item.getByText("Your agent suggests")).toHaveCount(0);
+  const btn = item.getByRole("button", { name: "Explain with a video" });
+  await expect(btn).toHaveAttribute("data-variant", "secondary");
+  await btn.click();
+  await expect(item.getByTestId("video-status")).toHaveText("Video requested — your agent is making it");
+  await expect(item.getByRole("button", { name: "Explain with a video" })).toHaveCount(0);
+  const stored = JSON.parse(spawnSync(process.execPath, ["-e", `import("./core/inbox.mjs").then(m=>console.log(JSON.stringify(m.listQuestions(${JSON.stringify(E2E_HOME)},"lora-math"))))`], { encoding: "utf8" }).stdout);
+  expect(stored.find((x: { id: string }) => x.id === id).video).toBe("requested");
+
+  const out = untilVideo(id);
+  expect(out).toContain("course: lora-math");
+  expect(out).toContain("video question");
+  expect(out).toContain("A text answer.");
+  await expect(item.getByTestId("video-status")).toContainText("your agent is making it"); // claimed: still the same status
+  expect(oc(["video", "lora-math", id, "--later"]).status).toBe(0);
+  await expect(item.getByTestId("video-status")).toHaveText("Video: not available yet"); // live, no reload
+  await page.reload();
+  await expect(page.getByRole("listitem").filter({ hasText: "video question" }).getByTestId("video-status")).toHaveText("Video: not available yet");
+});
+
+test("a suggested video is highlighted; the button is off while nobody listens", async ({ page, request }) => {
+  connect();
+  const { id } = await addQ(request, "suggest question");
+  expect(oc(["answer", "lora-math", id, "--suggest-video"], "Easier to see.").status).toBe(0);
+  await page.goto(LESSON);
+  const item = page.getByRole("listitem").filter({ hasText: "suggest question" });
+  await expect(item.getByText("Your agent suggests a short video for this.")).toBeVisible();
+  const btn = item.getByRole("button", { name: "Explain with a video" });
+  await expect(btn).toHaveAttribute("data-variant", "default");
+  await expect(btn).toBeEnabled();
+  disconnect();
+  await expect(btn).toBeDisabled();
+  await item.getByRole("button", { name: "Explain with a video" }).locator("xpath=..").hover();
+  await expect(page.getByRole("tooltip").first()).toContainText("Connect your agent");
 });

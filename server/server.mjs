@@ -3,10 +3,11 @@
 import http from "node:http";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
+import { homedir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCourse, listCourses, readCourse, validSlug } from "../core/home.mjs";
-import { addQuestion, listenerAlive, listQuestions } from "../core/inbox.mjs";
+import { addQuestion, listenerAlive, listQuestions, requestVideo } from "../core/inbox.mjs";
 import { readQuiz } from "../core/quiz.mjs";
 
 const PKG = fileURLToPath(new URL("..", import.meta.url));
@@ -46,10 +47,13 @@ const readBody = (req) => new Promise((ok, bad) => {
   req.on("end", () => { try { ok(s ? JSON.parse(s) : {}); } catch { bad(Object.assign(new Error("invalid JSON"), { status: 400 })); } });
 });
 
+/** The course folder as the learner knows it: ~/OpenClass when it is under their home. */
+const shown = (home) => { const h = homedir(); return home === h ? "~" : home.startsWith(h + sep) ? "~/" + home.slice(h.length + 1) : home; };
+
 /** Snapshot of every question's status, keyed "<course>/<id>". */
 function snapshot(home) {
   const m = new Map();
-  for (const c of listCourses(home)) for (const q of listQuestions(home, c.slug)) m.set(`${c.slug}/${q.id}`, { course: c.slug, id: q.id, lesson: q.lesson, status: q.status });
+  for (const c of listCourses(home)) for (const q of listQuestions(home, c.slug)) m.set(`${c.slug}/${q.id}`, { course: c.slug, id: q.id, lesson: q.lesson, status: q.status, video: q.video ?? null });
   return m;
 }
 
@@ -60,7 +64,7 @@ export async function startServer({ home, port = 3360, appDir = join(PKG, "app",
   const timer = setInterval(() => {
     let now;
     try { now = snapshot(home); } catch { return; } // never let one bad folder stop the server
-    for (const [k, v] of now) if (snap.get(k)?.status !== v.status) broadcast("question", v);
+    for (const [k, v] of now) if (snap.get(k)?.status !== v.status || snap.get(k)?.video !== v.video) broadcast("question", v);
     snap = now;
     const a = listenerAlive(home);
     if (a !== alive) { alive = a; broadcast("listener", { alive }); }
@@ -109,7 +113,11 @@ export async function startServer({ home, port = 3360, appDir = join(PKG, "app",
           try { return json(201, addQuestion(home, k[1], { lesson: b.lesson, at: b.at, text: b.text, marks: b.marks })); } catch (e) { return json(e.status ?? 400, { error: e.message }); }
         }
       }
-      if (raw === "/api/listener") return json(200, { alive: listenerAlive(home) });
+      if ((k = m(/^\/api\/courses\/([^/]+)\/questions\/([^/]+)\/video$/)) && req.method === "POST") {
+        readCourse(home, k[1]);
+        return json(200, requestVideo(home, k[1], k[2]));
+      }
+      if (raw === "/api/listener") return json(200, { alive: listenerAlive(home), home: shown(home) });
       if (raw === "/api/events") {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
         res.write(`event: listener\ndata: ${JSON.stringify({ alive })}\n\n`);

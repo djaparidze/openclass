@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { homeDir } from "../core/home.mjs";
-import { addQuestion, listQuestions, next, answer, acquireListener, listenerAlive, ListenerBusy } from "../core/inbox.mjs";
+import { addQuestion, listQuestions, next, answer, requestVideo, videoLater, acquireListener, listenerAlive, ListenerBusy } from "../core/inbox.mjs";
 import { questionContext } from "../core/context.mjs";
 
 let home;
@@ -124,4 +124,35 @@ describe("inbox", () => {
     const png = readFileSync(file);
     expect(png.readUInt32BE(16)).toBe(960);
   }, 60_000);
+
+  it("video requests: only for answered questions, stored in question.json, handed out with next", async () => {
+    const q = ask("why?");
+    expect(() => requestVideo(home, "lora-math", q.id)).toThrow(/no answer/);
+    await next(home, { timeoutMs: 1000 });
+    answer(home, "lora-math", q.id, "Because.", { suggestVideo: true });
+    expect(listQuestions(home, "lora-math")[0]).toMatchObject({ suggestVideo: true });
+    expect(listQuestions(home, "lora-math")[0].video).toBeUndefined();
+    expect(requestVideo(home, "lora-math", q.id).video).toBe("requested");
+    expect(requestVideo(home, "lora-math", q.id).video).toBe("requested"); // asking twice changes nothing
+    const later = ask("second?");
+    const v = await next(home, { timeoutMs: 1000 });
+    expect(v).toMatchObject({ id: q.id, kind: "video", answer: "Because.", video: "making" });
+    expect(listQuestions(home, "lora-math")[0].video).toBe("making");
+    const n = await next(home, { timeoutMs: 1000 });
+    expect(n).toMatchObject({ id: later.id, kind: "question" }); // the video is claimed: not handed out again
+    expect(await next(home, { timeoutMs: 200, pollMs: 50 })).toBeNull();
+    expect(videoLater(home, "lora-math", q.id).video).toBe("later");
+    expect(await next(home, { timeoutMs: 200, pollMs: 50 })).toBeNull();
+  });
+
+  it("video requests and questions come oldest first", async () => {
+    const a = ask("a?");
+    await next(home, { timeoutMs: 1000 });
+    answer(home, "lora-math", a.id, "A.");
+    requestVideo(home, "lora-math", a.id);
+    await new Promise((r) => setTimeout(r, 5));
+    const b = ask("b?");
+    expect(await next(home, { timeoutMs: 1000 })).toMatchObject({ id: a.id, kind: "video" }); // requested before b was asked
+    expect(await next(home, { timeoutMs: 1000 })).toMatchObject({ id: b.id, kind: "question" });
+  });
 });

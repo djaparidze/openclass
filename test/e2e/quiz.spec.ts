@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { cpSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { E2E_HOME } from "./home.mjs";
+import { E2E_HOME, connect } from "./home.mjs";
 
 const QUIZ = {
   questions: [
@@ -93,6 +93,7 @@ test("Skip check skips the whole quiz; Cancel stops the countdown", async ({ pag
 });
 
 test("typing in Ask during the countdown holds it: no surprise navigation", async ({ page }) => {
+  connect();
   course("quiz-course");
   await playToEnd(page, "/c/quiz-course/01-math-tour?t=68");
   await page.getByTestId("quiz").getByRole("button", { name: "Skip check" }).click({ timeout: 8000 });
