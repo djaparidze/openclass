@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildLesson } from "../engine/build.mjs";
@@ -221,5 +221,43 @@ describe("voice engines", () => {
     vi.stubGlobal("fetch", fetch);
     await expect(voiceLesson(dir, { scene: "formula", engine: "gemini" })).rejects.toThrow(/429 Quota exceeded/);
     expect(fetch).toHaveBeenCalledTimes(1);
+  }, 120_000);
+
+  it("piper: runs the piper program with the text on stdin and a voice by name", async () => {
+    const dir = fresh();
+    await buildLesson(dir);
+    const home = mkdtempSync(join(tmpdir(), "oc-piper-test-"));
+    // A fake piper: reads stdin, writes one second of silence per 10 characters to -f, records its arguments.
+    const bin = join(home, "piper");
+    writeFileSync(bin, `#!/usr/bin/env node
+const fs = require("fs"), a = process.argv.slice(2);
+if (a[0] === "--help") process.exit(0);
+const text = fs.readFileSync(0, "utf8"), n = Math.round(text.length / 10 * 22050), b = Buffer.alloc(44 + n * 2);
+b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVE", 8); b.write("fmt ", 12); b.writeUInt32LE(16, 16);
+b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(22050, 24); b.writeUInt32LE(44100, 28);
+b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+fs.writeFileSync(a[a.indexOf("-f") + 1], b);
+fs.writeFileSync(${JSON.stringify(join(home, "args.json"))}, JSON.stringify({ a, text }));
+`);
+    chmodSync(bin, 0o755);
+    const model = join(home, "voices", "xx_test.onnx");
+    mkdirSync(join(home, "voices"));
+    writeFileSync(model, "fake");
+    vi.stubEnv("OPENCLASS_PIPER", bin);
+    await voiceLesson(dir, { scene: "formula", engine: "piper", voice: model });
+    const { a, text } = JSON.parse(readFileSync(join(home, "args.json"), "utf8"));
+    expect(a.slice(0, 2)).toEqual(["-m", model]);
+    expect(text).toBe(section(dir, "formula"));
+    const v = JSON.parse(readFileSync(join(dir, "scenes/formula/voice.json"), "utf8"));
+    expect(v).toMatchObject({ engine: "piper", voice: model });
+    expect(v.seconds).toBeCloseTo(text.length / 10, 1);
+    await expect(voiceLesson(dir, { scene: "formula", engine: "piper", voice: "no_such-voice" })).rejects.toThrow(/no Piper voice "no_such-voice"/);
+  }, 120_000);
+
+  it("piper: a missing program says how to install it", async () => {
+    const dir = fresh();
+    await buildLesson(dir);
+    vi.stubEnv("OPENCLASS_PIPER", "/nonexistent/piper");
+    await expect(voiceLesson(dir, { scene: "formula", engine: "piper" })).rejects.toThrow(/pipx install piper-tts/);
   }, 120_000);
 });

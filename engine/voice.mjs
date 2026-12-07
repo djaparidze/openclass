@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { section } from "../core/context.mjs";
-import { layout, sceneVoice, writeWav } from "./layout.mjs";
+import { layout, readWav, sceneVoice, writeWav } from "./layout.mjs";
 
 export { LEAD, TAIL, readWav } from "./layout.mjs";
 
@@ -20,6 +20,7 @@ export { LEAD, TAIL, readWav } from "./layout.mjs";
 export const ENGINES = {
   kokoro: { load: kokoro, voice: "af_heart" },
   gemini: { load: gemini, voice: "Kore" },
+  piper: { load: piper, voice: "en_US-lessac-medium" },
 };
 export const DEFAULT_ENGINE = "kokoro";
 
@@ -163,6 +164,37 @@ const wavHeader = (bytes, rate) => {
   b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(bytes, 40);
   return b;
 };
+
+/**
+ * Piper (local, free, offline; many languages, e.g. ka_GE-natia-medium for Georgian). Runs the `piper` program from
+ * the piper-tts Python package (OPENCLASS_PIPER = its path, else `piper` on the PATH). A voice is a model name looked
+ * up in ~/.openclass/engines/piper/<name>.onnx, or a path to an .onnx file. No style.
+ */
+export const PIPER_VOICES = join(homedir(), ".openclass", "engines", "piper");
+async function piper() {
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const bin = process.env.OPENCLASS_PIPER || "piper";
+  const probe = spawnSync(bin, ["--help"], { encoding: "utf8" });
+  if (probe.error) throw new Error(`the Piper voice engine is not installed. Install it with:\n  pipx install piper-tts\n` +
+    `(or set OPENCLASS_PIPER to the piper program), then a voice:\n  python3 -m piper.download_voices --data-dir ${PIPER_VOICES} en_US-lessac-medium`);
+  const synth = async (text, voice) => {
+    const model = voice.endsWith(".onnx") ? resolve(voice) : join(PIPER_VOICES, `${voice}.onnx`);
+    if (!existsSync(model)) throw new Error(`no Piper voice "${voice}" (looked for ${model})`);
+    const tmp = mkdtempSync(join(tmpdir(), "oc-piper-")), out = join(tmp, "v.wav");
+    try {
+      // The text goes on stdin, never on the command line.
+      const r = spawnSync(bin, ["-m", model, "-f", out], { input: text, encoding: "utf8" });
+      if (r.status !== 0) throw new Error(`piper failed: ${r.stderr || r.error?.message}`);
+      return readWav(out);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  };
+  synth.dispose = () => {};
+  return synth;
+}
 
 /** Optional engine packages live next to openclass or, installed separately (so neither the checkout nor an npm
  *  update touches them), in ~/.openclass/engines. */
