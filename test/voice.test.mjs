@@ -136,3 +136,21 @@ describe("voice", () => {
     expect(existsSync(join(dir, "scenes/grid/voice.wav"))).toBe(false);
   }, 120_000);
 });
+
+describe("mixing", () => {
+  it("mixes scenes recorded at different rates into one track", async () => {
+    const dir = fresh();
+    await buildLesson(dir);
+    await voiceLesson(dir, fakeSynth());
+    // Re-record one scene at 22.05 kHz, as Piper does.
+    const slow = async (text) => ({ audio: new Float32Array(Math.round((text.length / 10) * 22050)).fill(0.25), rate: 22050 });
+    slow.dispose = () => {};
+    writeFileSync(join(dir, "script.md"), script(dir).replace(/## grid\n([^\n]+)/, "## grid\n$1 Again."));
+    await voiceLesson(dir, { synth: slow, scene: "grid" });
+    const p = project(dir), track = readWav(join(dir, "voice.wav"));
+    expect(track.rate).toBe(RATE);
+    expect(track.audio.length / RATE).toBeCloseTo(p.duration, 1);
+    const g = p.scenes.find((s) => s.id === "grid");
+    expect(track.audio[Math.round((g.start + LEAD + 0.5) * RATE)]).toBeCloseTo(0.25, 2);
+  }, 120_000);
+});
