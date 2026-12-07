@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildLesson } from "../engine/build.mjs";
-import { readWav, voiceLesson, LEAD, TAIL } from "../engine/voice.mjs";
+import { readWav, voiceLesson, ENGINES, LEAD, TAIL } from "../engine/voice.mjs";
 
 const RATE = 24000;
 /** A fake voice: one second of tone per 10 characters, so lengths are predictable. */
@@ -97,5 +97,42 @@ describe("voice", () => {
     expect(all.voiced).toEqual(["formula", "grid", "landscape"]);
     expect(all.silent).toEqual(["outer"]);
     await expect(voiceLesson(dir, { synth, scene: "nope" })).rejects.toThrow(/no scene "nope"/);
+  }, 120_000);
+  it("re-voices when the engine or style changes, and takes them from project.json", async () => {
+    const dir = fresh();
+    await buildLesson(dir);
+    await voiceLesson(dir, fakeSynth());
+    const meta = JSON.parse(readFileSync(join(dir, "scenes/grid/voice.json"), "utf8"));
+    expect(meta).toMatchObject({ engine: "kokoro", voice: ENGINES.kokoro.voice });
+    expect(meta).not.toHaveProperty("style");
+
+    const styled = fakeSynth();
+    expect((await voiceLesson(dir, { ...styled, style: "calm" })).voiced).toHaveLength(5);
+    expect(JSON.parse(readFileSync(join(dir, "scenes/grid/voice.json"), "utf8")).style).toBe("calm");
+
+    writeFileSync(join(dir, "project.json"), JSON.stringify({ ...project(dir), voice: { engine: "other", name: "Kira", style: "calm" } }));
+    const seen = [];
+    const synth = async (text, voice, style) => { seen.push([voice, style]); return fakeSynth().synth(text); };
+    expect((await voiceLesson(dir, { synth })).voiced).toHaveLength(5);
+    expect(seen[0]).toEqual(["Kira", "calm"]);
+    expect(JSON.parse(readFileSync(join(dir, "scenes/grid/voice.json"), "utf8"))).toMatchObject({ engine: "other", voice: "Kira", style: "calm" });
+    expect((await voiceLesson(dir, fakeSynth())).voiced).toEqual([]);
+
+    // Clips recorded before engines were named count as Kokoro's.
+    const f = join(dir, "scenes/grid/voice.json");
+    const { engine, style, ...old } = JSON.parse(readFileSync(f, "utf8"));
+    writeFileSync(f, JSON.stringify({ ...old, voice: ENGINES.kokoro.voice }));
+    writeFileSync(join(dir, "project.json"), JSON.stringify({ ...project(dir), voice: undefined }));
+    expect((await voiceLesson(dir, { ...fakeSynth(), scene: "grid" })).kept).toEqual(["grid"]);
+  }, 120_000);
+
+  it("refuses an unknown engine before touching the lesson", async () => {
+    const dir = fresh();
+    await buildLesson(dir);
+    const before = readFileSync(join(dir, "project.json"), "utf8");
+    await expect(voiceLesson(dir, { engine: "nope" })).rejects.toThrow(/unknown engine "nope"\. Engines: kokoro/);
+    writeFileSync(join(dir, "project.json"), JSON.stringify({ ...JSON.parse(before), voice: { engine: "nope" } }));
+    await expect(voiceLesson(dir)).rejects.toThrow(/unknown engine "nope"/);
+    expect(existsSync(join(dir, "scenes/grid/voice.wav"))).toBe(false);
   }, 120_000);
 });

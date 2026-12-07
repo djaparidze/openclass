@@ -25,7 +25,7 @@ const { values: o, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     home: { type: "string" }, port: { type: "string" }, open: { type: "boolean" }, timeout: { type: "string" },
-    file: { type: "string" }, title: { type: "string" }, description: { type: "string" }, sheet: { type: "boolean" }, "suggest-video": { type: "boolean" }, later: { type: "boolean" }, voice: { type: "string" },
+    file: { type: "string" }, title: { type: "string" }, description: { type: "string" }, sheet: { type: "boolean" }, "suggest-video": { type: "boolean" }, later: { type: "boolean" }, voice: { type: "string" }, engine: { type: "string" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -119,7 +119,7 @@ try {
     }
     case "voice": {
       const { voiceLesson } = await import("../engine/voice.mjs");
-      const r = await voiceLesson(lessonDir(args[0], args[1]), { scene: args[2], voice: o.voice });
+      const r = await voiceLesson(lessonDir(args[0], args[1]), { scene: args[2], engine: o.engine, voice: o.voice });
       for (const id of r.voiced) console.log(`✓ ${id}`);
       for (const id of r.kept) console.log(`= ${id} (unchanged)`);
       for (const id of r.silent) console.log(`- ${id} (no narration in script.md)`);
