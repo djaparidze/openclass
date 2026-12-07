@@ -35,6 +35,17 @@ export function layout(dir, project) {
   mix(dir, project);
 }
 
+/** Linear resampling, enough for speech. */
+export function resample(audio, from, to) {
+  if (from === to) return audio;
+  const out = new Float32Array(Math.round((audio.length * to) / from));
+  for (let i = 0; i < out.length; i++) {
+    const x = (i * from) / to, j = Math.floor(x), f = x - j;
+    out[i] = (audio[j] ?? 0) * (1 - f) + (audio[j + 1] ?? audio[j] ?? 0) * f;
+  }
+  return out;
+}
+
 /** One track for the lesson: each scene's clip at its start + LEAD. Captions split each scene's text into sentences. */
 function mix(dir, project) {
   const voiced = project.scenes.map((s) => ({ s, v: sceneVoice(dir, s.id) })).filter((x) => x.v);
@@ -52,9 +63,10 @@ function mix(dir, project) {
   const out = new Float32Array(Math.round(project.duration * rate));
   const lines = [];
   for (const { s, v, wav } of clips) {
-    if (wav.rate !== rate) throw new Error(`scene ${s.id}: voice is ${wav.rate} Hz, the others ${rate} Hz (run openclass voice again)`);
+    // Engines record at different rates (Kokoro and Gemini 24 kHz, Piper 22.05 kHz): bring each clip to the first one's.
+    const audio = resample(wav.audio, wav.rate, rate);
     const at = s.start + LEAD;
-    out.set(wav.audio.subarray(0, Math.max(0, out.length - Math.round(at * rate))), Math.round(at * rate));
+    out.set(audio.subarray(0, Math.max(0, out.length - Math.round(at * rate))), Math.round(at * rate));
     const sentences = v.text.split(/(?<=[.!?])\s+/).filter(Boolean);
     const chars = sentences.reduce((n, x) => n + x.length, 0);
     let t = at;
