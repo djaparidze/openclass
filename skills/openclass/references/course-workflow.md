@@ -70,7 +70,21 @@ openclass still <course> <lesson> <scene> 0,90,180 --sheet
 Look at the stills (the review loop in scene-rules.md), fix, rebuild. When every scene builds the lesson
 shows as *Ready* and plays at `http://localhost:3360/c/<course>/<lesson>`.
 
-## 5. Quiz
+## 5. Voice
+
+When the scenes are final, give the lesson its narration:
+
+```bash
+openclass voice <course> <lesson>          # speaks each scene's script.md section (Kokoro, local, free)
+```
+
+It saves `scenes/<id>/voice.wav`, lengthens any scene whose line runs longer than its animation (the last frame
+holds), mixes the lesson's `voice.wav`, sets `"audio"` in `project.json` and writes `timing.json`, so the CC
+button shows captions. The first run downloads the voice model (~90 MB, once). The default voice is `af_heart`;
+`--voice am_michael` (or any Kokoro voice) changes it. After editing `script.md`, run it again: only scenes whose
+text changed are re-spoken. `openclass build` keeps the voice in place.
+
+## 6. Quiz
 
 Each lesson gets `lessons/<id>/quiz.json`: **3–6 multiple-choice questions** that test the lesson's one idea
 (start from the plan's *Check yourself* questions). The player shows them over the video when the lesson ends

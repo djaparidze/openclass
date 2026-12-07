@@ -12,6 +12,7 @@ const HELP = `OpenClass: courses with an AI teacher inside, on your own machine.
   openclass video <course> <qid> --later       tell the page the video is not available yet
   openclass new --title T [--description D]    create a course, print its slug and folder
   openclass build <course> <lesson> [scene]    run the scenes' build.mjs and lay out project.json
+  openclass voice <course> <lesson> [scene] [--voice V]   speak the script with Kokoro (local, free), fit scenes to it, add captions
   openclass check <course> <lesson> [scene]    validate scenes and quiz.json (exit 1 on problems)
   openclass still <course> <lesson> <scene> [frames,…] [--sheet]   render PNG stills of a scene
   openclass thumb <course> <lesson> <scene> <frame>   save that frame as the lesson's thumbnail.png
@@ -24,7 +25,7 @@ const { values: o, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     home: { type: "string" }, port: { type: "string" }, open: { type: "boolean" }, timeout: { type: "string" },
-    file: { type: "string" }, title: { type: "string" }, description: { type: "string" }, sheet: { type: "boolean" }, "suggest-video": { type: "boolean" }, later: { type: "boolean" },
+    file: { type: "string" }, title: { type: "string" }, description: { type: "string" }, sheet: { type: "boolean" }, "suggest-video": { type: "boolean" }, later: { type: "boolean" }, voice: { type: "string" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -115,6 +116,14 @@ try {
       for (const id of r.built) console.log(`✓ ${id}`);
       for (const f of r.failed) console.log(`✗ ${f.id}\n${f.error.split("\n").map((l) => `    ${l}`).join("\n")}`);
       process.exit(r.failed.length ? 1 : 0);
+    }
+    case "voice": {
+      const { voiceLesson } = await import("../engine/voice.mjs");
+      const r = await voiceLesson(lessonDir(args[0], args[1]), { scene: args[2], voice: o.voice });
+      for (const id of r.voiced) console.log(`✓ ${id}`);
+      for (const id of r.kept) console.log(`= ${id} (unchanged)`);
+      for (const id of r.silent) console.log(`- ${id} (no narration in script.md)`);
+      break; // no process.exit(): exiting that way with onnxruntime loaded aborts the process
     }
     case "check": {
       const { checkLesson } = await import("../engine/check.mjs");
