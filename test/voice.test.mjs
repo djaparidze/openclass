@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildLesson } from "../engine/build.mjs";
@@ -134,5 +134,54 @@ describe("voice", () => {
     writeFileSync(join(dir, "project.json"), JSON.stringify({ ...JSON.parse(before), voice: { engine: "nope" } }));
     await expect(voiceLesson(dir)).rejects.toThrow(/unknown engine "nope"/);
     expect(existsSync(join(dir, "scenes/grid/voice.wav"))).toBe(false);
+  }, 120_000);
+});
+
+describe("narration timing", () => {
+  const SAID = "First the root signs. Then the issuing CA signs. Last the device gets its certificate.";
+  /** A scene that times itself with narration() and writes its numbers next to its lottie.json. */
+  const timedLesson = (phrase = "Last the device") => {
+    const dir = fresh();
+    const p = project(dir);
+    p.scenes.push({ id: "timed", start: 0, end: 0 });
+    writeFileSync(join(dir, "project.json"), JSON.stringify(p));
+    writeFileSync(join(dir, "script.md"), `${script(dir)}\n## timed\n${SAID}\n`);
+    mkdirSync(join(dir, "scenes/timed"), { recursive: true });
+    writeFileSync(join(dir, "scenes/timed/build.mjs"), `import { doc, write, fonts, text, pop, narration } from "openclass/kit";
+import { writeFileSync } from "node:fs";
+await fonts();
+const { at, frames, voiced } = narration(import.meta.url);
+const beat = at(${JSON.stringify(phrase)});
+write(doc({ name: "timed", frames, layers: [text({ name: "Device", str: "Device", motion: [pop(beat)] })] }), import.meta.url);
+writeFileSync(new URL("beats.json", import.meta.url), JSON.stringify({ frames, beat, voiced }));
+`);
+    return dir;
+  };
+  const beats = (dir) => JSON.parse(readFileSync(join(dir, "scenes/timed/beats.json"), "utf8"));
+  const fps = 30, i = SAID.indexOf("Last the device");
+
+  it("estimates before voicing, then follows the recording after voice + build", async () => {
+    const dir = timedLesson();
+    expect((await buildLesson(dir)).failed).toEqual([]);
+    let b = beats(dir);
+    expect(b.voiced).toBe(false);
+    expect(b.frames).toBe(Math.ceil((LEAD + SAID.length / 15 + TAIL) * fps));
+
+    await voiceLesson(dir, fakeSynth());          // the fake speaks 10 characters a second
+    expect((await buildLesson(dir)).failed).toEqual([]);
+    b = beats(dir);
+    expect(b.voiced).toBe(true);
+    const secs = SAID.length / 10;
+    expect(b.frames).toBe(Math.ceil((LEAD + secs + TAIL) * fps));
+    expect(b.beat).toBe(Math.round((LEAD + (secs * i) / SAID.length) * fps));
+    const slot = project(dir).scenes.find((s) => s.id === "timed");
+    expect(slot.end - slot.start).toBeCloseTo(b.frames / fps, 2);   // the scene's slot is its own length
+  }, 120_000);
+
+  it("a phrase that is not in the narration fails the build", async () => {
+    const dir = timedLesson("Lsat the device");
+    const r = await buildLesson(dir, { scene: "timed" });
+    expect(r.failed.map((f) => f.id)).toEqual(["timed"]);
+    expect(r.failed[0].error).toMatch(/"Lsat the device" is not in the narration of scene "timed"/);
   }, 120_000);
 });
