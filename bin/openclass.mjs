@@ -13,7 +13,8 @@ const HELP = `OpenClass: courses with an AI teacher inside, on your own machine.
   openclass new --title T [--description D]    create a course, print its slug and folder
   openclass build <course> <lesson> [scene]    run the scenes' build.mjs and lay out project.json
   openclass voice <course> <lesson> [scene] [--engine E] [--voice V]   speak the script, fit scenes to it, add captions
-                                               (engine and voice default to project.json "voice", else kokoro / af_heart)
+                                               engines: kokoro (default), gemini (GEMINI_API_KEY), piper; engine and
+                                               voice default to project.json "voice", else kokoro / af_heart
   openclass check <course> <lesson> [scene]    validate scenes and quiz.json (exit 1 on problems)
   openclass still <course> <lesson> <scene> [frames,…] [--sheet]   render PNG stills of a scene
   openclass thumb <course> <lesson> <scene> <frame>   save that frame as the lesson's thumbnail.png
