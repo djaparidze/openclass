@@ -1,9 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildLesson } from "../engine/build.mjs";
-import { readWav, voiceLesson, ENGINES, LEAD, TAIL } from "../engine/voice.mjs";
+import { section } from "../core/context.mjs";
+import { readWav, voiceLesson, ENGINES, LEAD, TAIL, GEMINI_TTS_MODEL, GEMINI_CHECK_MODEL } from "../engine/voice.mjs";
 
 const RATE = 24000;
 /** A fake voice: one second of tone per 10 characters, so lengths are predictable. */
@@ -152,5 +153,73 @@ describe("mixing", () => {
     expect(track.audio.length / RATE).toBeCloseTo(p.duration, 1);
     const g = p.scenes.find((s) => s.id === "grid");
     expect(track.audio[Math.round((g.start + LEAD + 0.5) * RATE)]).toBeCloseTo(0.25, 2);
+  }, 120_000);
+});
+
+/** A fake Gemini API: TTS answers with `seconds` of tone, the check model answers with `heard`. Records each call. */
+const fakeGemini = ({ seconds = 1, heard = () => "ok" } = {}) => {
+  const calls = [];
+  const pcm = Buffer.alloc(Math.round(seconds * RATE) * 2);
+  for (let i = 0; i < pcm.length / 2; i++) pcm.writeInt16LE(Math.round(8000 * Math.sin(i / 10)), i * 2);
+  const fetch = vi.fn(async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ url, key: init.headers["x-goog-api-key"], body });
+    const json = url.includes(GEMINI_TTS_MODEL)
+      ? { candidates: [{ content: { parts: [{ inlineData: { mimeType: `audio/L16;codec=pcm;rate=${RATE}`, data: pcm.toString("base64") } }] } }] }
+      : { candidates: [{ content: { parts: [{ text: heard(calls.filter((c) => c.url.includes(GEMINI_CHECK_MODEL)).length) }] } }] };
+    return { ok: true, status: 200, json: async () => json };
+  });
+  return { fetch, calls };
+};
+
+describe("voice engines", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+  it("gemini: plain text without a style, key in a header, no check", async () => {
+    const dir = fresh();
+    await buildLesson(dir);
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const g = fakeGemini({ seconds: 2 });
+    vi.stubGlobal("fetch", g.fetch);
+    await voiceLesson(dir, { scene: "formula", engine: "gemini", voice: "Kira" });
+    expect(g.calls).toHaveLength(1);
+    const [c] = g.calls;
+    expect(c.url).toContain(`${GEMINI_TTS_MODEL}:generateContent`);
+    expect(c.url).not.toContain("test-key");
+    expect(c.key).toBe("test-key");
+    expect(c.body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Kira");
+    expect(c.body.contents[0].parts[0].text).toBe(section(dir, "formula"));
+    const v = JSON.parse(readFileSync(join(dir, "scenes/formula/voice.json"), "utf8"));
+    expect(v).toMatchObject({ engine: "gemini", voice: "Kira", seconds: 2 });
+    expect(readWav(join(dir, "scenes/formula/voice.wav")).rate).toBe(RATE);
+  }, 120_000);
+
+  it("gemini: a style goes in as director's notes, and a recording that speaks them is made again", async () => {
+    const dir = fresh();
+    await buildLesson(dir);
+    vi.stubEnv("GEMINI_API_KEY", "k");
+    // The first recording "reads the notes aloud", the second does not.
+    const g = fakeGemini({ heard: (n) => (n === 1 ? "Style: read calmly. Only speak the transcript." : "the narration") });
+    vi.stubGlobal("fetch", g.fetch);
+    await voiceLesson(dir, { scene: "formula", engine: "gemini", voice: "Kira", style: "Read calmly and clearly." });
+    const tts = g.calls.filter((c) => c.url.includes(GEMINI_TTS_MODEL));
+    expect(tts).toHaveLength(2);
+    expect(g.calls.filter((c) => c.url.includes(GEMINI_CHECK_MODEL))).toHaveLength(2);
+    const prompt = tts[0].body.contents[0].parts[0].text;
+    expect(prompt).toMatch(/### DIRECTOR'S NOTES\nStyle: Read calmly and clearly\./);
+    expect(prompt.endsWith(`#### TRANSCRIPT\n${section(dir, "formula")}`)).toBe(true);
+    expect(JSON.parse(readFileSync(join(dir, "scenes/formula/voice.json"), "utf8")).style).toBe("Read calmly and clearly.");
+  }, 120_000);
+
+  it("gemini: no key, or a quota error, stops with a clear message", async () => {
+    const dir = fresh();
+    await buildLesson(dir);
+    vi.stubEnv("GEMINI_API_KEY", "");
+    await expect(voiceLesson(dir, { scene: "formula", engine: "gemini" })).rejects.toThrow(/needs GEMINI_API_KEY/);
+    vi.stubEnv("GEMINI_API_KEY", "k");
+    const fetch = vi.fn(async () => ({ ok: false, status: 429, statusText: "Too Many Requests", json: async () => ({ error: { message: "Quota exceeded" } }) }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(voiceLesson(dir, { scene: "formula", engine: "gemini" })).rejects.toThrow(/429 Quota exceeded/);
+    expect(fetch).toHaveBeenCalledTimes(1);
   }, 120_000);
 });
