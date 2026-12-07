@@ -80,9 +80,26 @@ openclass voice <course> <lesson>          # speaks each scene's script.md secti
 
 It saves `scenes/<id>/voice.wav`, lengthens any scene whose line runs longer than its animation (the last frame
 holds), mixes the lesson's `voice.wav`, sets `"audio"` in `project.json` and writes `timing.json`, so the CC
-button shows captions. The first run downloads the voice model (~90 MB, once). The default voice is `af_heart`;
-`--voice am_michael` (or any Kokoro voice) changes it. After editing `script.md`, run it again: only scenes whose
-text changed are re-spoken. `openclass build` keeps the voice in place.
+button shows captions. `openclass build` keeps the voice in place.
+
+**Engine and voice.** Kokoro is the default engine (English voices). It is an optional install (~285 MB, not
+pulled in by `npm install`); if it is missing, `openclass voice` prints the command that installs it into
+`~/.openclass/engines`. The first run downloads its model (~90 MB, once). The default voice is `af_heart`;
+`--voice am_michael` (or any Kokoro voice) changes it. A lesson can keep its choice in `project.json`:
+
+```json
+"voice": { "engine": "kokoro", "name": "am_michael" }
+```
+
+`--engine` and `--voice` override it for one run. Engines that take a delivery hint read it from `"style"`
+(for example `"style": "calm, unhurried"`); Kokoro has none and ignores it. Run `openclass voice` again after
+editing `script.md`: a scene is re-spoken only when its text, engine, voice or style changed (each scene's
+`voice.json` records them).
+
+**Adding an engine.** An engine is one async function in `engine/voice.mjs` that loads what it needs and returns
+`synth(text, voice, style) → { audio: Float32Array, rate }` with `synth.dispose()`; list it in `ENGINES` with its
+default voice. Load heavy packages inside that function with `optional()`, so nothing installs or loads them
+until a lesson uses the engine; list them as optional `peerDependencies` in `package.json`.
 
 ## 6. Quiz
 
