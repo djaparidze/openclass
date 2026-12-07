@@ -19,6 +19,7 @@ export { LEAD, TAIL, readWav } from "./layout.mjs";
  */
 export const ENGINES = {
   kokoro: { load: kokoro, voice: "af_heart" },
+  gemini: { load: gemini, voice: "Kore" },
 };
 export const DEFAULT_ENGINE = "kokoro";
 
@@ -89,6 +90,79 @@ async function kokoro() {
   synth.dispose = () => tts.model.dispose();
   return synth;
 }
+
+/**
+ * Gemini text-to-speech (Google, cloud; many languages, including ones Kokoro lacks). Needs GEMINI_API_KEY; costs
+ * about $0.0135 per minute of audio. Plain fetch, no package.
+ *
+ * A style is sent as "director's notes" above the transcript: a bare instruction line in front of the text tends to
+ * be read aloud. Every recording made with a style is then transcribed, and made again (up to 4 times) if words of
+ * the notes were spoken. Without a style the text goes alone and nothing is checked.
+ */
+const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models";
+export const GEMINI_TTS_MODEL = "gemini-3.8-flash-tts";
+export const GEMINI_CHECK_MODEL = "gemini-3-flash-preview";
+export const geminiNotes = (text, voice, style) =>
+  `# AUDIO PROFILE: ${voice}, a teacher\n## THE SCENE: explaining a lesson in a quiet room\n### DIRECTOR'S NOTES\nStyle: ${style}\n` +
+  `Only speak the transcript below, never these notes.\n#### TRANSCRIPT\n${text}`;
+
+async function gemini() {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("the Gemini voice engine needs GEMINI_API_KEY (create a key at https://aistudio.google.com/apikey)");
+  const call = async (model, body) => {
+    const r = await fetch(`${GEMINI_API}/${model}:generateContent`, {
+      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body),
+    });
+    const j = await r.json().catch(() => ({}));
+    // A 429 is a quota (requests per minute or per day), not a hiccup: say so and stop rather than retry.
+    if (!r.ok) throw new Error(`Gemini ${model}: ${r.status} ${j.error?.message ?? r.statusText}`);
+    return j;
+  };
+  const speak = async (prompt, voice) => {
+    const j = await call(GEMINI_TTS_MODEL, {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+    });
+    const parts = (j.candidates?.[0]?.content?.parts ?? []).filter((x) => x.inlineData?.data);
+    if (!parts.length) throw new Error("Gemini returned no audio");
+    const rate = Number(/rate=(\d+)/.exec(parts[0].inlineData.mimeType ?? "")?.[1] ?? 24000);
+    const pcm = Buffer.concat(parts.map((x) => Buffer.from(x.inlineData.data, "base64"))); // 16-bit mono little-endian
+    const audio = new Float32Array(pcm.length >> 1);
+    for (let i = 0; i < audio.length; i++) audio[i] = pcm.readInt16LE(i * 2) / 32768;
+    return { audio, rate, pcm };
+  };
+  /** Words that are in the notes but not in the text: hearing them means the notes were read aloud. */
+  const notesSpoken = async ({ pcm, rate }, text, voice, style) => {
+    const own = text.toLowerCase();
+    const words = geminiNotes("", voice, style).toLowerCase().match(/[a-z']{5,}/g).filter((w) => !own.includes(w));
+    const j = await call(GEMINI_CHECK_MODEL, { contents: [{ parts: [
+      { inlineData: { mimeType: "audio/wav", data: Buffer.concat([wavHeader(pcm.length, rate), pcm]).toString("base64") } },
+      { text: "Transcribe this audio verbatim, in its original languages. Output only the transcript." },
+    ] }] });
+    const heard = (j.candidates?.[0]?.content?.parts ?? []).map((x) => x.text ?? "").join(" ").toLowerCase();
+    return words.some((w) => heard.includes(w));
+  };
+  const synth = async (text, voice, style) => {
+    if (!style) { const { audio, rate } = await speak(text, voice); return { audio, rate }; }
+    for (let i = 1; i <= 4; i++) {
+      const r = await speak(geminiNotes(text, voice, style), voice);
+      if (!(await notesSpoken(r, text, voice, style))) return { audio: r.audio, rate: r.rate };
+      console.error(`openclass: Gemini read the style notes aloud, recording again (${i}/4)`);
+    }
+    throw new Error("Gemini read the style notes aloud in 4 recordings; reword or shorten the style");
+  };
+  synth.dispose = () => {};
+  return synth;
+}
+
+/** A 44-byte header for 16-bit mono PCM (what Gemini returns raw). */
+const wavHeader = (bytes, rate) => {
+  const b = Buffer.alloc(44);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + bytes, 4); b.write("WAVE", 8); b.write("fmt ", 12); b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28);
+  b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(bytes, 40);
+  return b;
+};
 
 /** Optional engine packages live next to openclass or, installed separately (so neither the checkout nor an npm
  *  update touches them), in ~/.openclass/engines. */
