@@ -23,7 +23,7 @@ Courses are folders in `~/OpenClass/<course>/`. If `openclass` is not on the PAT
 - `openclass serve --open` — the app at http://localhost:3360
 - `openclass new --title "…" --description "…"` — a new course folder
 - `openclass build <course> <lesson> [scene]` — build scenes
-- `openclass voice <course> <lesson> [scene] [--engine E] [--voice V]` — narrate the script and add captions (default engine Kokoro: local, free, optional install)
+- `openclass voice <course> <lesson> [scene] [--engine E] [--voice V]` — narrate the script and add captions (engines: kokoro (default, English), gemini, piper)
 - `openclass check <course> <lesson> [scene]` — check scenes and `quiz.json` (must print "✓ all scenes pass")
 - `openclass still <course> <lesson> <scene> 90,180 --sheet` — pictures of frames, to look at your work
 - `openclass thumb <course> <lesson> <scene> <frame>` — set the lesson's thumbnail
