@@ -62,6 +62,9 @@ export async function voiceLesson(dirIn, { scene, engine, voice, style, synth } 
       if (had && had.text === text && (had.engine ?? "kokoro") === engine && had.voice === voice && had.style === style) { kept.push(id); continue; }
       synth ??= await ENGINES[engine].load();
       const { audio, rate } = await synth(text, voice, style);
+      // A 10 ms fade at each end, so a clip that starts or stops mid-wave cannot click where it meets the silence.
+      const fade = Math.min(Math.round(rate * 0.01), audio.length >> 1);
+      for (let i = 0; i < fade; i++) { const g = i / fade; audio[i] *= g; audio[audio.length - 1 - i] *= g; }
       mkdirSync(sdir, { recursive: true });
       writeWav(join(sdir, "voice.wav"), audio, rate);
       writeFileSync(join(sdir, "voice.json"), JSON.stringify({ text, engine, voice, style, seconds: Math.round((audio.length / rate) * 1000) / 1000 }, null, 2) + "\n");
@@ -126,8 +129,25 @@ async function gemini() {
     });
     const parts = (j.candidates?.[0]?.content?.parts ?? []).filter((x) => x.inlineData?.data);
     if (!parts.length) throw new Error("Gemini returned no audio");
-    const rate = Number(/rate=(\d+)/.exec(parts[0].inlineData.mimeType ?? "")?.[1] ?? 24000);
-    const pcm = Buffer.concat(parts.map((x) => Buffer.from(x.inlineData.data, "base64"))); // 16-bit mono little-endian
+    let rate = Number(/rate=(\d+)/.exec(parts[0].inlineData.mimeType ?? "")?.[1] ?? 24000);
+    // Gemini used to send raw 16-bit mono PCM; it may now send a whole WAV file (header + a trailing LIST chunk).
+    // Keep only the samples, or the header plays as a click and the metadata as noise.
+    const pcm = Buffer.concat(parts.map((x) => {
+      const b = Buffer.from(x.inlineData.data, "base64");
+      if (b.length < 12 || b.toString("ascii", 0, 4) !== "RIFF" || b.toString("ascii", 8, 12) !== "WAVE") return b;
+      let data = null;
+      for (let o = 12; o + 8 <= b.length; ) {
+        const id = b.toString("ascii", o, o + 4), size = b.readUInt32LE(o + 4);
+        if (id === "fmt ") {
+          if (b.readUInt16LE(o + 8) !== 1 || b.readUInt16LE(o + 10) !== 1 || b.readUInt16LE(o + 22) !== 16) throw new Error("Gemini sent a WAV that is not 16-bit mono PCM");
+          rate = b.readUInt32LE(o + 12);
+        }
+        if (id === "data") { data = b.subarray(o + 8, Math.min(b.length, o + 8 + size)); break; }
+        o += 8 + size + (size & 1);
+      }
+      if (!data) throw new Error("Gemini sent a WAV without a data chunk");
+      return data;
+    })); // 16-bit mono little-endian
     const audio = new Float32Array(pcm.length >> 1);
     for (let i = 0; i < audio.length; i++) audio[i] = pcm.readInt16LE(i * 2) / 32768;
     return { audio, rate, pcm };
